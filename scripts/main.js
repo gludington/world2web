@@ -53,6 +53,29 @@ function t(key, data) {
   return data ? game.i18n.format(fullKey, data) : game.i18n.localize(fullKey);
 }
 
+// Narrowest a dialog is ever squeezed to, however small the screen.
+const MIN_DIALOG_WIDTH = 320;
+
+/**
+ * `DialogV2.wait()` for every dialog this module opens, so they all behave the same on a small
+ * screen: resizable, never wider than the window, and tagged `world2web-dialog` so
+ * styles/world2web.css can cap their height to the window and scroll the form between a fixed
+ * header and Save/Cancel footer -- without that, a tall dialog (the journal's Publishing
+ * Settings especially) runs off the bottom of a laptop screen with its Save button out of reach.
+ *
+ * @param {object} options `DialogV2.wait()` options, as-is apart from the above.
+ * @returns {Promise<any>} Whatever `DialogV2.wait()` resolves with.
+ */
+function openDialog({ classes = [], window: windowOptions = {}, position = {}, ...rest }) {
+  const width = Math.max(MIN_DIALOG_WIDTH, Math.min(position.width ?? 520, globalThis.innerWidth - 32));
+  return foundry.applications.api.DialogV2.wait({
+    ...rest,
+    classes: ["world2web-dialog", ...classes],
+    window: { resizable: true, ...windowOptions },
+    position: { ...position, width },
+  });
+}
+
 // "Uncommitted" (a local publish/republish/unpublish action that hasn't
 // been confirmed by a successful Publish to Web run yet) vs. "committed"
 // (confirmed pushed). Amber reuses this module's existing "needs
@@ -687,7 +710,7 @@ async function openHomepageLinksDialog(rows = null, errorMessage = null) {
     syncAddButton();
   });
 
-  const result = await foundry.applications.api.DialogV2.wait({
+  const result = await openDialog({
     id: DIALOG_ID,
     window: { title: t("Dialog.HomepageLinksTitle") },
     position: { width: 560 },
@@ -773,7 +796,7 @@ async function openConnectBrowserDialog(owner, repo, errorMessage = null) {
     ${tokenFieldHtml({ owner, repo })}
     <p class="hint"><a href="${escapeHtml(buildGithubTokenUrl(owner))}" target="_blank" rel="noopener">${t("Dialog.ConnectBrowserNewToken")}</a></p>
   `;
-  const token = await foundry.applications.api.DialogV2.wait({
+  const token = await openDialog({
     window: { title: t("Dialog.ConnectBrowserTitle") },
     position: { width: 520 },
     content,
@@ -1169,7 +1192,7 @@ async function openDeployStep1ChooseHost(alreadyConfigured, owner, repo) {
     callback: (event, button) => ({ action, repoName: button.form.elements.repoName.value.trim() }),
   });
 
-  const result = await foundry.applications.api.DialogV2.wait({
+  const result = await openDialog({
     window: { title: t("Dialog.DeploySiteTitle") },
     position: { width: 520 },
     content,
@@ -1213,7 +1236,7 @@ async function openDeployStep2CreateToken(owner, repoName) {
     <p>${t("Dialog.DeploySiteTokenIntro", { repo: escapeHtml(repoName) })}</p>
   `;
 
-  const result = await foundry.applications.api.DialogV2.wait({
+  const result = await openDialog({
     window: { title: t("Dialog.DeploySiteTitle") },
     position: { width: 520 },
     content,
@@ -1290,7 +1313,7 @@ async function openDeployStep3SaveSettings(defaults, errorMessage = null, { stan
     ${tokenFieldHtml(defaults)}
   `;
 
-  const result = await foundry.applications.api.DialogV2.wait({
+  const result = await openDialog({
     window: { title: t(standalone ? "Dialog.GithubConnectionTitle" : "Dialog.DeploySiteTitle") },
     position: { width: 520 },
     content,
@@ -1497,7 +1520,7 @@ async function openJournalConfigDialog(entry) {
     </fieldset>
   `;
 
-  const result = await foundry.applications.api.DialogV2.wait({
+  const result = await openDialog({
     window: { title: t("Dialog.Title", { name: entry.name }) },
     position: { width: 640 },
     content,
@@ -1660,7 +1683,7 @@ async function openPostConfigDialog(page) {
     </fieldset>
   `;
 
-  const result = await foundry.applications.api.DialogV2.wait({
+  const result = await openDialog({
     window: { title: t("Dialog.PostTitle", { name: page.name }) },
     position: { width: 640 },
     content,

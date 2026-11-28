@@ -1,0 +1,30 @@
+/*
+ * Every World2Web dialog (see openDialog() in scripts/main.js) carries the
+ * world2web-dialog class. On a small screen the taller ones (the journal and
+ * page Publishing Settings especially) used to run off the bottom of the
+ * window, hiding their Save button. Capped to the viewport here, the form
+ * scrolls while the header and the Save/Cancel footer stay in view.
+ */
+.application.world2web-dialog {
+  max-width: calc(100vw - 1rem);
+  max-height: calc(100vh - 1rem);
+}
+
+.application.world2web-dialog .window-content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.application.world2web-dialog .dialog-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  /* Room for the scrollbar so it doesn't sit on top of the inputs. */
+  padding-right: 0.25rem;
+}
+
+.application.world2web-dialog .form-footer {
+  flex: 0 0 auto;
+}
