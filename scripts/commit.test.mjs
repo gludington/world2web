@@ -11,7 +11,7 @@ const b64 = (bytes) => Buffer.from(bytes).toString("base64");
 const json = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body, text: async () => JSON.stringify(body) });
 
 /** A fake repo: path -> text. Returns a fetch implementation plus a log of what happened. */
-async function fakeGitHub(files, { moveBranchOnce = false } = {}) {
+async function fakeGitHub(files, { moveBranchTimes = 0 } = {}) {
   const blobs = new Map(); // sha -> base64
   const trees = new Map(); // sha -> Map(path -> blobSha)
   const commits = new Map(); // sha -> {tree, parents, message}
@@ -29,7 +29,7 @@ async function fakeGitHub(files, { moveBranchOnce = false } = {}) {
   let head = id("c");
   commits.set(head, { tree: rootTreeSha, parents: [], message: "initial" });
   const log = { commits: [], blobUploads: 0, refUpdates: 0, blobReads: 0 };
-  let moved = false;
+  let moved = 0;
 
   const fetchImpl = async (url, options = {}) => {
     const method = options.method ?? "GET";
@@ -64,9 +64,9 @@ async function fakeGitHub(files, { moveBranchOnce = false } = {}) {
     }
     if (method === "PATCH" && m === "/git/refs/heads/main") {
       log.refUpdates++;
-      if (moveBranchOnce && !moved) {
+      if (moved < moveBranchTimes) {
         // Someone else committed meanwhile: the branch has moved on.
-        moved = true;
+        moved++;
         const other = id("c");
         commits.set(other, { tree: commits.get(head).tree, parents: [head], message: "someone else" });
         head = other;
@@ -96,7 +96,7 @@ async function withFetch(impl, fn) {
   }
 }
 
-const target = { owner: "o", repo: "r", token: "t", branch: "main", message: "world2web: publish" };
+const target = { owner: "o", repo: "r", token: "t", branch: "main", message: "world2web: publish", retryDelayMs: 0 };
 const post = (uuid, body) => `---\n${JSON.stringify({ foundryUuid: uuid }, null, 2)}\n---\n${body}`;
 
 test("gitBlobSha matches git's own blob ids", async () => {
@@ -159,11 +159,35 @@ test("deletions: removed in the same commit, but only when the file still belong
 });
 
 test("if the branch moves while building the commit, it's redone on top -- never overwriting", async () => {
-  const gh = await fakeGitHub({ "a.md": "old" }, { moveBranchOnce: true });
+  const gh = await fakeGitHub({ "a.md": "old" }, { moveBranchTimes: 1 });
   const result = await withFetch(gh.fetchImpl, () => commitChanges({ ...target, writes: [{ path: "a.md", content: "new" }] }));
   assert.ok(result.commit);
   assert.equal(gh.log.refUpdates, 2, "first attempt refused, second landed");
   assert.equal(gh.read("a.md"), "new");
+});
+
+test("keeps retrying a refused branch update, up to five attempts", async () => {
+  const gh = await fakeGitHub({ "a.md": "old" }, { moveBranchTimes: 4 });
+  const result = await withFetch(gh.fetchImpl, () => commitChanges({ ...target, writes: [{ path: "a.md", content: "new" }] }));
+  assert.ok(result.commit);
+  assert.equal(gh.log.refUpdates, 5);
+  assert.equal(gh.read("a.md"), "new");
+});
+
+test("gives up with GitHub's error once every attempt is refused, publishing nothing", async () => {
+  const gh = await fakeGitHub({ "a.md": "old" }, { moveBranchTimes: 5 });
+  await withFetch(gh.fetchImpl, () =>
+    assert.rejects(commitChanges({ ...target, writes: [{ path: "a.md", content: "new" }] }), /not a fast forward/),
+  );
+  assert.equal(gh.log.refUpdates, 5);
+  assert.equal(gh.read("a.md"), "old");
+});
+
+test("waits longer before each retry", async () => {
+  const gh = await fakeGitHub({ "a.md": "old" }, { moveBranchTimes: 2 });
+  const started = Date.now();
+  await withFetch(gh.fetchImpl, () => commitChanges({ ...target, retryDelayMs: 20, writes: [{ path: "a.md", content: "new" }] }));
+  assert.ok(Date.now() - started >= 55, "20ms, then 40ms");
 });
 
 test("a truncated tree (repo too large) fails clearly instead of publishing blind", async () => {

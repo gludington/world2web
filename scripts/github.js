@@ -212,7 +212,15 @@ async function blobBelongsTo({ base, token, blobSha, expectedUuid }) {
   }
 }
 
-const COMMIT_ATTEMPTS = 3;
+const COMMIT_ATTEMPTS = 5;
+
+// Pause before retry N is N times this. GitHub can briefly keep serving the
+// branch's previous commit right after it moves (seen as repeated "Update is
+// not a fast forward" on a busy first publish), and retrying instantly just
+// reads the same stale commit again. 0.75s, 1.5s, 3s... up to 7.5s in all.
+const COMMIT_RETRY_DELAY_MS = 750;
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * Lands a set of writes and deletions as a single commit on `branch`.
@@ -225,14 +233,16 @@ const COMMIT_ATTEMPTS = 3;
  *   different post.
  *
  * If another commit lands on the branch while this one is being built, the whole thing is redone
- * against the new state, up to {@link COMMIT_ATTEMPTS} times.
+ * against the new state, up to {@link COMMIT_ATTEMPTS} times, waiting a little longer before each
+ * retry (see {@link COMMIT_RETRY_DELAY_MS}).
  *
- * @param {RepoTarget & {writes?: object[], deletions?: object[], message: string}} args
+ * @param {RepoTarget & {writes?: object[], deletions?: object[], message: string,
+ *   retryDelayMs?: number}} args `retryDelayMs` overrides {@link COMMIT_RETRY_DELAY_MS} (tests).
  * @returns {Promise<{commit: string|null, written: string[], deleted: string[]}>} `commit` is
  *   `null` when nothing differed, so no commit was made.
  * @throws {Error} When GitHub refuses a step, or the branch kept moving for every attempt.
  */
-export async function commitChanges({ owner, repo, token, branch = "main", writes = [], deletions = [], message }) {
+export async function commitChanges({ owner, repo, token, branch = "main", writes = [], deletions = [], message, retryDelayMs = COMMIT_RETRY_DELAY_MS }) {
   const base = `${API_BASE}/repos/${owner}/${repo}`;
   const refPath = `heads/${branch}`;
 
@@ -294,7 +304,10 @@ export async function commitChanges({ owner, repo, token, branch = "main", write
     // commit that landed meanwhile is never overwritten -- we redo against it.
     const res = await githubRequest("PATCH", `${base}/git/refs/${refPath}`, token, { sha: commit.sha, force: false });
     if (res.ok) return { commit: commit.sha, written: changed.map((c) => c.path), deleted: removed };
-    if ((res.status === 422 || res.status === 409) && attempt < COMMIT_ATTEMPTS) continue;
+    if ((res.status === 422 || res.status === 409) && attempt < COMMIT_ATTEMPTS) {
+      await sleep(retryDelayMs * attempt);
+      continue;
+    }
     throw new Error(`GitHub update branch failed: ${res.status} ${await res.text()}`);
   }
 }

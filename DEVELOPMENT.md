@@ -143,7 +143,8 @@ build, per file; the site could be caught half-published between them):
 3. Upload just the changed blobs (`PUSH_CONCURRENCY` at a time), build one tree on top of the
    current one, including deletions (`sha: null`), and create one commit.
 4. Move the branch with a non-forced ref update. If another commit landed meanwhile (`422`), redo
-   from step 1 against the new head, up to three attempts; nothing is ever overwritten.
+   from step 1 against the new head, up to five attempts, pausing 0.75s × attempt number before
+   each retry (GitHub can briefly keep serving the old head); nothing is ever overwritten.
 
 Deletions are real deletions, in the same commit: unpublished pages, pages deleted in Foundry
 (`pendingDeletions`), and paths a renamed page moved away from. Each is skipped unless the file
