@@ -4,6 +4,19 @@
  * page Publishing Settings especially) used to run off the bottom of the
  * window, hiding their Save button. Capped to the viewport here, the form
  * scrolls while the header and the Save/Cancel footer stay in view.
+ *
+ * DialogV2's layout (v13 and v14, client/applications/api/dialog.mjs):
+ *
+ *   .application.dialog                      flex column (core)
+ *     .window-content                        flex column, overflow: hidden (core)
+ *       form.dialog-form.standard-form       flex column, but unbounded height
+ *         .dialog-content.standard-form      the module's own content
+ *         footer.form-footer                 Save / Cancel
+ *
+ * The form has to be allowed to shrink to .window-content's height
+ * (min-height: 0), or it overflows it and core's overflow: hidden simply
+ * clips the bottom half away. The content then takes the remaining space
+ * and scrolls; the footer never shrinks.
  */
 .application.world2web-dialog {
   max-width: calc(100vw - 1rem);
@@ -11,10 +24,12 @@
 }
 
 .application.world2web-dialog .window-content {
-  display: flex;
-  flex-direction: column;
   min-height: 0;
-  overflow: hidden;
+}
+
+.application.world2web-dialog .dialog-form {
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .application.world2web-dialog .dialog-content {
@@ -23,6 +38,11 @@
   overflow-y: auto;
   /* Room for the scrollbar so it doesn't sit on top of the inputs. */
   padding-right: 0.25rem;
+}
+
+/* Fieldsets and form groups keep their natural height and scroll, never squash. */
+.application.world2web-dialog .dialog-content > * {
+  flex-shrink: 0;
 }
 
 .application.world2web-dialog .form-footer {
