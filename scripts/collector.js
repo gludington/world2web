@@ -437,17 +437,18 @@ function resolveTags(entry) {
  * with them (simpler to reason about than a union, consistent with the author override also being
  * a full replace). A page whose tags resolve to empty (unset, or a blank field) inherits the
  * journal's tags unchanged -- the same "blank = inherit" convention every override in this module
- * uses, so there's deliberately no way to give one specific post zero tags while its journal has
- * some (github.com/gludington/world2web/issues/2).
+ * uses. Since blank can't also mean "none", a post opts out of tags entirely with its own `noTags`
+ * flag (the Post Settings dialog's "No tags for this post" checkbox), which wins over both its own
+ * tags and the journal's (github.com/gludington/world2web/issues/2).
  *
  * @param {JournalEntryPage} page The Foundry native JournalEntryPage document to resolve tags for.
  * @param {string[]} journalTags The parent journal's already-resolved tags (see
  *   {@link resolveTags}).
- * @returns {string[]} Never `null`/`undefined`. The page's own trimmed, non-blank tags if it has
- *   any; otherwise `journalTags` passed through unchanged -- so this can only be `[]` if
- *   `journalTags` itself is `[]`, never as a way to explicitly zero out one post's tags.
+ * @returns {string[]} Never `null`/`undefined`. `[]` if the page sets `noTags`; otherwise the
+ *   page's own trimmed, non-blank tags if it has any; otherwise `journalTags` unchanged.
  */
 function resolvePostTags(page, journalTags) {
+  if (page.flags?.[NS]?.noTags) return [];
   const tags = page.flags?.[NS]?.tags;
   if (!Array.isArray(tags)) return journalTags;
   const resolved = tags.map((t) => String(t).trim()).filter(Boolean);

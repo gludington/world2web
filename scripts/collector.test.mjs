@@ -1055,6 +1055,30 @@ test("a post with a blank/empty tags override still inherits the journal's tags,
   });
 });
 
+test("a post with noTags has no tags, even when it and its journal set some (#2)", async () => {
+  const { collectJournalData } = await import("./collector.js");
+
+  const page = {
+    uuid: "Page.1",
+    name: "Post",
+    type: "text",
+    text: { content: "<p>hi</p>" },
+    flags: { [NS]: { published: true, publishedAt: 1, updatedAt: 1, tags: ["spooky"], noTags: true } },
+  };
+
+  const journal = fakeJournalEntry({
+    uuid: "JournalEntry.journalA",
+    name: "Journal",
+    config: { published: true, tags: ["campaign"] },
+    pages: [page],
+  });
+
+  await withMockFoundry({ journalEntries: [journal], users: [] }, async () => {
+    const payload = await collectJournalData();
+    assert.deepEqual(payload.journals[0].posts[0].tags, []);
+  });
+});
+
 test("a post's frontImage is '' when unset", async () => {
   const { collectJournalData } = await import("./collector.js");
 
