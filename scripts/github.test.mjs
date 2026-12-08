@@ -15,7 +15,7 @@ function mockFetch(responses) {
   const fn = async (url, options = {}) => {
     const method = options.method ?? "GET";
     const path = new URL(url).pathname;
-    calls.push({ method, url, path, body: options.body ? JSON.parse(options.body) : null });
+    calls.push({ method, url, path, cache: options.cache, body: options.body ? JSON.parse(options.body) : null });
     const key = `${method} ${path}`;
     const responder = responses[key];
     if (!responder) throw new Error(`No mock response for ${key}`);
@@ -59,6 +59,18 @@ test("checkRepoAccess: ok when the repo and branch are both readable", async () 
   const result = await withFetch(() => checkRepoAccess({ owner: "alice", repo: "site", token: "t" }), fetchMock);
   assert.deepEqual(result, { ok: true });
   assert.ok(fetchMock.calls.every((c) => c.method === "GET"), "never writes");
+});
+
+test("GitHub requests bypass the browser HTTP cache", async () => {
+  // GitHub marks reads `max-age=60`; a cached branch ref makes the next publish's
+  // commit "not a fast forward" until the cache entry expires.
+  const fetchMock = mockFetch({
+    "GET /repos/alice/site": jsonResponse(200, {}),
+    "GET /repos/alice/site/branches/main": jsonResponse(200, {}),
+  });
+  await withFetch(() => checkRepoAccess({ owner: "alice", repo: "site", token: "t" }), fetchMock);
+  assert.ok(fetchMock.calls.length > 0);
+  assert.ok(fetchMock.calls.every((c) => c.cache === "no-store"));
 });
 
 test("checkRepoAccess: maps each failure to a specific reason", async () => {

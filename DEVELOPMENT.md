@@ -142,9 +142,13 @@ build, per file; the site could be caught half-published between them):
    Images are content-addressed, so they're written only if the path is missing (`ifMissing`).
 3. Upload just the changed blobs (`PUSH_CONCURRENCY` at a time), build one tree on top of the
    current one, including deletions (`sha: null`), and create one commit.
-4. Move the branch with a non-forced ref update. If another commit landed meanwhile (`422`), redo
-   from step 1 against the new head, up to five attempts, pausing 0.75s × attempt number before
-   each retry (GitHub can briefly keep serving the old head); nothing is ever overwritten.
+4. Move the branch with a non-forced ref update. If GitHub refuses (`422`/`409`), pause 0.75s ×
+   attempt number and read the branch again: if another commit landed meanwhile, redo from step 1
+   against the new head; if the branch hasn't moved (GitHub sometimes refuses a real fast forward
+   right after a publish that created many objects), offer the same commit again. Up to five
+   branch updates in all, each refusal logged as a `world2web | branch update refused` console
+   warning; nothing is ever overwritten. All GitHub requests use `cache: "no-store"`, since
+   GitHub's `max-age=60` on reads would otherwise let the browser serve a stale branch head.
 
 Deletions are real deletions, in the same commit: unpublished pages, pages deleted in Foundry
 (`pendingDeletions`), and paths a renamed page moved away from. Each is skipped unless the file

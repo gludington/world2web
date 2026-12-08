@@ -45,6 +45,10 @@ function bufferToHex(buffer) {
 async function githubRequest(method, url, token, body) {
   return fetch(url, {
     method,
+    // GitHub sends `Cache-Control: private, max-age=60` on reads, so the browser would otherwise
+    // answer a GET of the branch ref from its HTTP cache for up to a minute -- a stale head that
+    // makes the commit "not a fast forward" when publishing again shortly after a publish.
+    cache: "no-store",
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: "application/vnd.github+json",
@@ -214,10 +218,9 @@ async function blobBelongsTo({ base, token, blobSha, expectedUuid }) {
 
 const COMMIT_ATTEMPTS = 5;
 
-// Pause before retry N is N times this. GitHub can briefly keep serving the
-// branch's previous commit right after it moves (seen as repeated "Update is
-// not a fast forward" on a busy first publish), and retrying instantly just
-// reads the same stale commit again. 0.75s, 1.5s, 3s... up to 7.5s in all.
+// Pause before retry N is N times this: 0.75s, 1.5s, 3s... up to 7.5s in all.
+// Gives GitHub time to settle when it refuses a branch update that should
+// have been a fast forward (see commitChanges).
 const COMMIT_RETRY_DELAY_MS = 750;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -232,9 +235,10 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  *   commit writes to it, or -- given `expectedUuid` -- when the file there now belongs to a
  *   different post.
  *
- * If another commit lands on the branch while this one is being built, the whole thing is redone
- * against the new state, up to {@link COMMIT_ATTEMPTS} times, waiting a little longer before each
- * retry (see {@link COMMIT_RETRY_DELAY_MS}).
+ * If GitHub refuses to move the branch, it's read again: if another commit landed meanwhile, the
+ * whole thing is redone against the new state; if the branch hasn't moved, the same commit is
+ * offered again. Up to {@link COMMIT_ATTEMPTS} branch updates in all, waiting a little longer
+ * before each retry (see {@link COMMIT_RETRY_DELAY_MS}).
  *
  * @param {RepoTarget & {writes?: object[], deletions?: object[], message: string,
  *   retryDelayMs?: number}} args `retryDelayMs` overrides {@link COMMIT_RETRY_DELAY_MS} (tests).
@@ -246,7 +250,7 @@ export async function commitChanges({ owner, repo, token, branch = "main", write
   const base = `${API_BASE}/repos/${owner}/${repo}`;
   const refPath = `heads/${branch}`;
 
-  for (let attempt = 1; ; attempt++) {
+  for (let attempt = 1; ; ) {
     const ref = await githubJson("GET", `${base}/git/ref/${refPath}`, token, undefined, "read branch");
     const headSha = ref.object.sha;
     const head = await githubJson("GET", `${base}/git/commits/${headSha}`, token, undefined, "read commit");
@@ -302,13 +306,26 @@ export async function commitChanges({ owner, repo, token, branch = "main", write
 
     // Moves the branch only if it's still where we started (no force), so a
     // commit that landed meanwhile is never overwritten -- we redo against it.
-    const res = await githubRequest("PATCH", `${base}/git/refs/${refPath}`, token, { sha: commit.sha, force: false });
-    if (res.ok) return { commit: commit.sha, written: changed.map((c) => c.path), deleted: removed };
-    if ((res.status === 422 || res.status === 409) && attempt < COMMIT_ATTEMPTS) {
+    // GitHub can also refuse with "not a fast forward" when the branch has
+    // NOT moved -- seen right after a publish that created many new objects.
+    // Then rebuilding changes nothing (it recreates the same commit and hits
+    // the same refusal), so the same commit is offered again after a pause.
+    for (;;) {
+      const res = await githubRequest("PATCH", `${base}/git/refs/${refPath}`, token, { sha: commit.sha, force: false });
+      if (res.ok) return { commit: commit.sha, written: changed.map((c) => c.path), deleted: removed };
+      const detail = await res.text();
+      if (!(res.status === 422 || res.status === 409) || attempt >= COMMIT_ATTEMPTS) {
+        throw new Error(`GitHub update branch failed: ${res.status} ${detail}`);
+      }
       await sleep(retryDelayMs * attempt);
-      continue;
+      attempt++;
+      const now = await githubJson("GET", `${base}/git/ref/${refPath}`, token, undefined, "read branch");
+      const moved = now.object.sha !== headSha;
+      console.warn(
+        `world2web | branch update refused (${res.status}); branch ${moved ? `moved ${headSha} -> ${now.object.sha}, rebuilding` : `still at ${headSha}, retrying the same commit`}`,
+      );
+      if (moved) break;
     }
-    throw new Error(`GitHub update branch failed: ${res.status} ${await res.text()}`);
   }
 }
 

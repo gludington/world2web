@@ -11,7 +11,7 @@ const b64 = (bytes) => Buffer.from(bytes).toString("base64");
 const json = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body, text: async () => JSON.stringify(body) });
 
 /** A fake repo: path -> text. Returns a fetch implementation plus a log of what happened. */
-async function fakeGitHub(files, { moveBranchTimes = 0 } = {}) {
+async function fakeGitHub(files, { moveBranchTimes = 0, spuriousRefusals = 0 } = {}) {
   const blobs = new Map(); // sha -> base64
   const trees = new Map(); // sha -> Map(path -> blobSha)
   const commits = new Map(); // sha -> {tree, parents, message}
@@ -30,6 +30,7 @@ async function fakeGitHub(files, { moveBranchTimes = 0 } = {}) {
   commits.set(head, { tree: rootTreeSha, parents: [], message: "initial" });
   const log = { commits: [], blobUploads: 0, refUpdates: 0, blobReads: 0 };
   let moved = 0;
+  let refused = 0;
 
   const fetchImpl = async (url, options = {}) => {
     const method = options.method ?? "GET";
@@ -64,6 +65,11 @@ async function fakeGitHub(files, { moveBranchTimes = 0 } = {}) {
     }
     if (method === "PATCH" && m === "/git/refs/heads/main") {
       log.refUpdates++;
+      if (refused < spuriousRefusals) {
+        // GitHub refusing even though the branch hasn't moved.
+        refused++;
+        return json(422, { message: "Update is not a fast forward" });
+      }
       if (moved < moveBranchTimes) {
         // Someone else committed meanwhile: the branch has moved on.
         moved++;
@@ -181,6 +187,21 @@ test("gives up with GitHub's error once every attempt is refused, publishing not
   );
   assert.equal(gh.log.refUpdates, 5);
   assert.equal(gh.read("a.md"), "old");
+});
+
+test("a refusal while the branch hasn't moved retries the same commit instead of rebuilding", async () => {
+  const gh = await fakeGitHub({ "a.md": "old" }, { spuriousRefusals: 2 });
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    const result = await withFetch(gh.fetchImpl, () => commitChanges({ ...target, writes: [{ path: "a.md", content: "new" }] }));
+    assert.ok(result.commit);
+  } finally {
+    console.warn = warn;
+  }
+  assert.equal(gh.log.refUpdates, 3);
+  assert.equal(gh.log.blobUploads, 1, "built once, offered three times");
+  assert.equal(gh.read("a.md"), "new");
 });
 
 test("waits longer before each retry", async () => {
