@@ -1675,6 +1675,11 @@ async function openPostConfigDialog(page) {
         <input type="text" name="tags" value="${escapeHtml((config.tags ?? []).join(", "))}">
         <p class="hint">${t("Dialog.PostTagsHint")}</p>
       </div>
+      <label class="checkbox">
+        <input type="checkbox" name="noTags" ${config.noTags ? "checked" : ""}>
+        ${t("Dialog.PostNoTagsLabel")}
+      </label>
+      <p class="hint">${t("Dialog.PostNoTagsHint")}</p>
       <div class="form-group">
         <label>${t("Dialog.FrontImageLabel")}</label>
         <input type="text" name="frontImage" value="${escapeHtml(config.frontImage ?? "")}">
@@ -1698,6 +1703,7 @@ async function openPostConfigDialog(page) {
           authorName: button.form.elements.authorName.value,
           authorImage: button.form.elements.authorImage.value,
           tags: button.form.elements.tags.value,
+          noTags: button.form.elements.noTags.checked,
           frontImage: button.form.elements.frontImage.value,
         }),
       },
@@ -1720,6 +1726,7 @@ async function openPostConfigDialog(page) {
     authorName: String(result.authorName ?? "").trim(),
     authorImage: String(result.authorImage ?? "").trim(),
     tags,
+    noTags: !!result.noTags,
     frontImage: String(result.frontImage ?? "").trim(),
   };
   // Bumps the same dirty-detection timestamp togglePublish() uses for a

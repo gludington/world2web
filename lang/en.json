@@ -133,6 +133,8 @@
       "PostAuthorNameHint": "Ignored if this post's own Author Actor override above is set. Leave blank to use this journal's own author (shown as the placeholder below) for this post -- no biography in this mode either way, same as the journal-level override.",
       "PostAuthorImageHint": "Ignored if this post's own Author Actor override above is set. Path or URL. Leave blank to use this journal's own author's portrait for this post.",
       "PostTagsHint": "Fully replaces this journal's own tags for this one post -- doesn't add to them. Leave blank to use this journal's own tags for this post.",
+      "PostNoTagsLabel": "No tags for this post",
+      "PostNoTagsHint": "Publishes this post with no tags at all, even if this journal has tags. Overrides the Tags field above.",
       "FrontImageLabel": "Front image",
       "FrontImageHint": "This post's featured image -- an Actor's UUID is NOT accepted here, just a direct path or URL (e.g. from Foundry's own file picker, or an external link). Never auto-derived from the post's own body content. Blank means no front image for this post -- there's no journal-level default to fall back to.",
       "DeploySiteTitle": "Deploy Your Site",

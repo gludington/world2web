@@ -98,7 +98,9 @@ Then in Foundry: **Setup → Manage Modules** (per world) → enable **World2Web
    Author name+image override / Tags), and work the same "blank = inherit" way: leave them blank
    and the post uses its journal's own already-resolved author/tags unchanged; fill one in and it
    fully replaces the journal's value for this post alone (tags especially: it's a full replace, not
-   an add-to-the-journal's-list). **Front image** has no journal-level equivalent at all -- a direct
+   an add-to-the-journal's-list). Since blank tags means "inherit", a **No tags for this post**
+   checkbox (`noTags` flag) gives one post no tags at all even when its journal has some.
+   **Front image** has no journal-level equivalent at all -- a direct
    path or URL only (not an Actor UUID), shown as this post's featured image on the site, blank by
    default and never auto-derived from the post's own body content. Changing any of these on a
    post that's already been published bumps its dirty state, same as editing the post's own text
