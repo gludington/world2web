@@ -1,0 +1,23 @@
+---
+// An empty slot on every post page, under the title, author and tags, for a
+// site to fill with its own override (src/components/PostExtras.astro in the
+// site repo). Renders nothing here.
+//
+// It sits inside the post's search-indexed area, so whatever a site shows
+// here is searchable. The post page itself stays in this package and keeps
+// getting updates; a site overrides only this small file.
+//
+// Example, in a site repo:
+//   ---
+//   import type { CollectionEntry } from "astro:content";
+//   interface Props { post: CollectionEntry<"posts"> }
+//   const { post } = Astro.props;
+//   ---
+//   <div class="meta">Part of {post.data.journalTitle}</div>
+import type { CollectionEntry } from "astro:content";
+
+// Astro applies this to Astro.props, so an override sees the same type.
+interface Props {
+  post: CollectionEntry<"posts">;
+}
+---

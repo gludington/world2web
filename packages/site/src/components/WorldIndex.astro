@@ -2,6 +2,7 @@
 import { getPublishedPosts } from "../lib/posts";
 import { toJournalInfos, buildSectionTree, topLevelSections, sortPostsForJournal } from "../lib/sections";
 import ContentPanel from "./ContentPanel.astro";
+import { customizeBrowse, type BrowseItem } from "../lib/browse";
 import TagCloud from "./TagCloud.astro";
 import AuthorCloud from "./AuthorCloud.astro";
 import { postRoute, sectionRoute, journalRoute, authorRoute, formatDate } from "../lib/routes"; // Added formatDate
@@ -83,7 +84,7 @@ const showRecentPosts = featuredMode !== "replace";
 // 2. Map Sections and Journals into a single unified Browse panel array --
 // no separate Search entry here anymore: the persistent header search box
 // (Layout.astro) already covers that on every page, including this one.
-const browseItems = [
+const defaultBrowseItems: BrowseItem[] = [
   ...rootLevelSections.map((s) => ({
     title: s.label,
     href: sectionRoute(s.world, s.slug),
@@ -97,6 +98,8 @@ const browseItems = [
     // single reliable one to show for the journal itself.
   }))
 ];
+// Unchanged unless the site overrides lib/browse.ts (to add a page of its own, say).
+const browseItems = await customizeBrowse(world, defaultBrowseItems);
 ---
 
 { allPosts.length === 0 ? (
