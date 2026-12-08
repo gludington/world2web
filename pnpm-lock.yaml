@@ -12,6 +12,15 @@ importers:
         specifier: ^0.0.93
         version: 0.0.93
 
+  packages/overrides-fixture:
+    dependencies:
+      '@world2web/site':
+        specifier: workspace:*
+        version: link:../site
+      astro:
+        specifier: 7.2.4
+        version: 7.2.4(@emnapi/core@1.11.1)(@emnapi/runtime@1.11.3)
+
   packages/site:
     dependencies:
       astro:

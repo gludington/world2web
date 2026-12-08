@@ -1,0 +1,17 @@
+{
+  "name": "world2web-overrides-fixture",
+  "private": true,
+  "type": "module",
+  "description": "A test site that overrides PostExtras and lib/browse and adds a page of its own; built by test.mjs to check the site package's extension points. Never published.",
+  "scripts": {
+    "build": "astro build",
+    "test": "node --test test.mjs"
+  },
+  "dependencies": {
+    "@world2web/site": "workspace:*",
+    "astro": "7.2.4"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

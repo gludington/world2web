@@ -24,6 +24,7 @@ packages/site/                  @world2web/site (published to npm)
   src/                          pages, components, layouts, styles, content schema
   scripts/ingest.js             the world2web-ingest command (Dev Sync payload -> content/)
 packages/starter/               a thin site repo, linked to the local package (never published)
+packages/overrides-fixture/     a test site with overrides; `pnpm site:test` builds and checks it
 ```
 
 ## Setup

@@ -1,0 +1,9 @@
+---
+// Override of the package's empty PostExtras slot.
+import type { CollectionEntry } from "astro:content";
+interface Props {
+  post: CollectionEntry<"posts">;
+}
+const { post } = Astro.props;
+---
+<p data-fixture="post-extras">Extras for {post.data.title}</p>

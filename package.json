@@ -8,6 +8,7 @@
     "site:dev": "pnpm --filter world2web-starter dev",
     "site:dev:search": "pnpm site:build && pnpm site:dev",
     "site:build": "pnpm --filter world2web-starter build",
+    "site:test": "pnpm --filter world2web-overrides-fixture test",
     "site:vendor": "node tools/vendor-site.mjs"
   },
   "packageManager": "pnpm@10.19.0",

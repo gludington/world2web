@@ -78,13 +78,40 @@ Most people never need this. Site name, theme and URL layout are all module sett
   a **Dev Sync** button. It downloads what would be published as a JSON file. In a local clone of
   your site repo, `npx world2web-ingest <file>` turns it into content, and `npm run dev` shows the
   result. No GitHub involved.
+- **Add to the site without taking it over.** Two spots are left empty for your site to fill, and
+  the rest of the site keeps updating as usual. Put a file at the same path in your site repo's
+  `src/` folder:
+  - `src/components/PostExtras.astro` is shown on every post, under its title, author and tags,
+    and is included in search. It gets the post as `Astro.props.post`.
+  - `src/lib/browse.ts` changes the Browse list on a world's page. Export
+    `customizeBrowse(world, items)` and return the entries to show, for example to add a link to
+    a page of your own:
+
+    ```ts
+    import type { BrowseItem } from "@world2web/site/browse";
+
+    export async function customizeBrowse(world: string, items: BrowseItem[]): Promise<BrowseItem[]> {
+      return [...items, { title: "Sessions", href: `/${world}/sessions/` }];
+    }
+    ```
+
+  Pages of your own go in `src/pages/` as in any Astro site, and can use the site's layout and
+  helpers through the same relative imports the site's own pages use (`../layouts/Layout.astro`,
+  `../lib/posts`). The build log names each file of yours it uses, and `npm run dev` picks up a file
+  added or removed without a restart.
+- **Replace any part of the site.** The same works for any file in
+  [`packages/site/src`](https://github.com/gludington/world2web/tree/main/packages/site/src): a
+  file of yours at the same path replaces it, so `src/pages/index.astro` replaces the homepage.
+  A replaced file no longer gets updates, so prefer the two spots above where they're enough. Your
+  editor may flag the copy's imports of files you didn't copy; they still work when the site
+  builds.
 - **Take over the site's code.** Copy the source of
   [`packages/site`](https://github.com/gludington/world2web/tree/main/packages/site) into your
   site repo and turn off **Keep Site Up to Date**. From then on the site's code is yours to change,
   and updating it is up to you. World2Web keeps writing only `content/` (your posts) and
   `public/assets/` (their images).
 
-You need some familiarity with Git, Node.js and Astro for either of these.
+You need some familiarity with Git, Node.js and Astro for any of these.
 
 ## Security note
 
