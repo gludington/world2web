@@ -1274,3 +1274,17 @@ test("a published text page's unrevealed secret blocks never reach the payload",
     assert.ok(html.includes("<p>The inn.</p>"));
   });
 });
+
+test("worldConfig carries the home page layout, with image paths made absolute", async () => {
+  const { collectJournalData } = await import("./collector.js");
+  const homeLayout = { template: "single", regions: { main: [{ type: "image", src: "worlds/x/banner.png" }] } };
+  await withMockFoundry({ journalEntries: [], users: [], settings: { homeLayout } }, async () => {
+    const { worldConfig } = collectJournalData();
+    assert.equal(worldConfig.homeLayout.template, "single");
+    assert.equal(worldConfig.homeLayout.regions.main[0].src, resolved("worlds/x/banner.png"));
+  });
+  // {} is the setting's default: the standard page.
+  await withMockFoundry({ journalEntries: [], users: [], settings: { homeLayout: {} } }, async () => {
+    assert.ok(!("homeLayout" in collectJournalData().worldConfig));
+  });
+});

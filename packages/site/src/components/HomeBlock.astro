@@ -1,0 +1,147 @@
+---
+// One block of a world's home page -- see lib/home-layout.ts for the types.
+// Renders nothing when there's nothing to show, for example a journal that
+// has since been unpublished.
+import type { CollectionEntry } from "astro:content";
+import ContentPanel from "./ContentPanel.astro";
+import TagCloud from "./TagCloud.astro";
+import AuthorCloud from "./AuthorCloud.astro";
+import { customizeBrowse, type BrowseItem } from "../lib/browse";
+import { getWorldHomepageLinks } from "../lib/config";
+import type { HomeBlock } from "../lib/home-layout";
+import { buildContentLinkMap, resolveContentLinks } from "../lib/relationships";
+import { postRoute, sectionRoute, journalRoute, authorRoute, formatDate } from "../lib/routes";
+import { toJournalInfos, buildSectionTree, topLevelSections, sortPostsForJournal } from "../lib/sections";
+
+interface Props {
+  block: HomeBlock;
+  world: string;
+  /** This world's published posts, newest first. */
+  posts: CollectionEntry<"posts">[];
+}
+
+const { block, world, posts } = Astro.props;
+
+function postItem(post: CollectionEntry<"posts">) {
+  return {
+    title: post.data.title,
+    href: postRoute(post.data),
+    authorName: post.data.author?.name,
+    authorHref: authorRoute(post.data),
+    frontImage: post.data.frontImage,
+  };
+}
+
+function recentItems(count: number) {
+  return posts.slice(0, count).map((post) => ({
+    ...postItem(post),
+    subLabels: [post.data.journalTitle],
+    dateLabel: formatDate(post.data.publishedAt),
+  }));
+}
+
+/** A journal's posts in its own order, with a link to the rest when `count` leaves some out. */
+function journalPanel(uuid: string, count: number) {
+  const journalPosts = posts.filter((post) => post.data.journalUuid === uuid);
+  if (journalPosts.length === 0) return null;
+  const [journal] = toJournalInfos(journalPosts);
+  const limit = count || Infinity;
+  const items: { title: string; href: string }[] = sortPostsForJournal(journalPosts, journal.postOrder)
+    .slice(0, limit)
+    .map(postItem);
+  if (journalPosts.length > limit) {
+    items.push({
+      title: `All ${journalPosts.length} posts in ${journal.journalTitle} →`,
+      href: journalRoute(journal),
+    });
+  }
+  return { title: journal.journalTitle, items };
+}
+
+/** Top-level sections and journals in one list. No Search entry: the header has a search box. */
+async function browseItems(): Promise<BrowseItem[]> {
+  const journals = toJournalInfos(posts);
+  return customizeBrowse(world, [
+    ...topLevelSections(buildSectionTree(journals)).map((s) => ({
+      title: s.label,
+      href: sectionRoute(s.world, s.slug),
+      metaType: "section" as const,
+    })),
+    // No author here -- see JournalInfo's own doc comment (lib/sections.ts):
+    // a journal's posts can each have their own.
+    ...journals
+      .filter((journal) => !journal.root)
+      .map((journal) => ({ title: journal.journalTitle, href: journalRoute(journal) })),
+  ]);
+}
+
+const journal = block.type === "journal" ? journalPanel(block.journal, block.count) : null;
+const page = block.type === "page" ? posts.find((post) => post.data.foundryUuid === block.page) : undefined;
+const pageHtml = page ? resolveContentLinks(page.body ?? "", world, buildContentLinkMap(posts)) : "";
+const paragraphs = block.type === "text" ? block.text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean) : [];
+---
+
+{block.type === "recent" && (
+  <ContentPanel title={block.title || "Recent Posts"} items={recentItems(block.count)} look={block.look} />
+)}
+{block.type === "journal" && journal && (
+  <ContentPanel title={block.title || journal.title} items={journal.items} look={block.look} />
+)}
+{block.type === "page" && page && (
+  <section class="panel">
+    {block.showTitle && (
+      <>
+        {page.data.frontImage && <img class="article-front-image" src={page.data.frontImage} alt="" />}
+        <h2 class="panel-title"><a class="home-page-link" href={postRoute(page.data)}>{page.data.title}</a></h2>
+      </>
+    )}
+    <div class="prose" set:html={pageHtml} />
+  </section>
+)}
+{block.type === "text" && paragraphs.length > 0 && (
+  <section class="panel">
+    {block.title && <h2 class="panel-title">{block.title}</h2>}
+    {paragraphs.map((paragraph) => <p class="home-text">{paragraph}</p>)}
+  </section>
+)}
+{block.type === "image" && (
+  block.href
+    ? <a class="home-image" href={block.href}><img src={block.src} alt={block.alt || block.href} /></a>
+    : <div class="home-image"><img src={block.src} alt={block.alt} /></div>
+)}
+{block.type === "browse" && <ContentPanel title={block.title || "Browse"} items={await browseItems()} />}
+{block.type === "authors" && <AuthorCloud posts={posts} title={block.title || undefined} />}
+{block.type === "tags" && <TagCloud posts={posts} title={block.title || undefined} />}
+{block.type === "links" && (
+  <ContentPanel
+    title={block.title || "Links"}
+    items={getWorldHomepageLinks(world).map(({ label, href }) => ({ title: label, href }))}
+  />
+)}
+
+<style>
+  .home-page-link {
+    color: inherit;
+    text-decoration: none;
+  }
+  .home-page-link:hover {
+    text-decoration: underline;
+  }
+  .home-text {
+    margin: 0 0 1rem;
+    white-space: pre-line; /* keeps single line breaks as typed */
+  }
+  .home-text:last-child {
+    margin-bottom: 0;
+  }
+  .home-image {
+    display: block;
+  }
+  .home-image img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 0 auto;
+    border: var(--card-border, none);
+  }
+</style>

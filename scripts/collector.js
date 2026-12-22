@@ -41,6 +41,7 @@
  * end-to-end.
  */
 
+import { publishableHomeLayout } from "./home-layout.js";
 import { extractBiography } from "./biography.js";
 import { stripUnrevealedSecrets } from "./secrets.js";
 
@@ -601,14 +602,18 @@ function collectSiteConfig() {
  * This world's own site settings -- unlike {@link collectSiteConfig}'s, which every world
  * publishing to a site shares (one site-config.json, last publish wins), these are written to the
  * world's own folder (content/worlds/<world>/world-config.json), so worlds sharing a site can't
- * overwrite each other's. Currently just the Homepage Links: shown on this world's home page, and
- * combined with every other world's on a multi-world site's main homepage.
+ * overwrite each other's: the Homepage Links (shown on this world's home page, and combined with
+ * every other world's on a multi-world site's main homepage), and the home page's layout if it was
+ * arranged in the Home Page editor (see home-layout.js).
  *
- * @returns {{homepageLinks: {label: string, href: string}[]}} Never `null`/`undefined`.
+ * @returns {{homepageLinks: {label: string, href: string}[], homeLayout?: object}} Never `null`/`undefined`.
  */
 function collectWorldConfig() {
+  const homeLayout = publishableHomeLayout(game.settings.get(NS, "homeLayout"), resolveAssetUrl);
   return {
     homepageLinks: normalizeHomepageLinks(game.settings.get(NS, "homepageLinks")),
+    // Left out for the standard home page, so the site falls back to it.
+    ...(homeLayout ? { homeLayout } : {}),
   };
 }
 

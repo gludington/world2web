@@ -51,6 +51,11 @@
         "Name": "Site Name",
         "Hint": "Replaces \"World2Web\" as the site's name/branding (page title, homepage heading, breadcrumbs)."
       },
+      "HomeLayout": {
+        "Name": "Home Page",
+        "Label": "Arrange Home Page",
+        "Hint": "Choose what this world's home page on your site shows, and where: recent posts, a journal, a page's full text, a welcome message, pictures and more, in one to three columns. Takes effect on the next Publish to Web."
+      },
       "HomepageLinks": {
         "Name": "Homepage Links",
         "Label": "Edit Links",
@@ -78,6 +83,7 @@
       "PostSettingsSaved": "post settings saved for \"{name}\".",
       "DeploySiteSaved": "connected to GitHub and saved. Mark a journal as published, publish a page, then click Publish to Web.",
       "SiteUpdated": "your site is being updated to World2Web site version {version}.",
+      "HomeLayoutSaved": "home page saved. It'll appear on your site after the next Publish to Web.",
       "HomepageLinksSaved": "saved {count} homepage link(s). They'll appear on your site after the next Publish to Web.",
       "BrowserConnected": "connected to GitHub."
     },
@@ -124,6 +130,7 @@
       "HomepageAbove": "Show above Recent Posts",
       "HomepageReplace": "Replace Recent Posts",
       "HomepageHint": "Features this journal's posts, in its own post order, on this world's page on your site -- which is the site's homepage when only one world publishes to it. Useful for a \"Start Here\" journal or a guide meant to be read in order. Only one journal per world can be featured; choosing this for one removes it from any other. Takes effect on the next Publish to Web.",
+      "HomepageCustomHint": "Not used at the moment: your home page is arranged in Configure Settings → World2Web → Home Page. Add a Journal block there to show this journal.",
       "DefaultPlaceholder": "Default: {value}",
       "None": "(none)",
       "Save": "Save",
@@ -174,6 +181,101 @@
       "ConnectBrowserIntro": "World2Web publishes to {repo}, but no GitHub token is saved yet. Paste it below to connect; your browser or password manager can save it for later.",
       "ConnectBrowserNewToken": "Don't have it to hand? Create a new token on GitHub",
       "ConnectBrowserSave": "Connect"
+    },
+    "HomeBuilder": {
+      "Title": "Home Page",
+      "Intro": "Arrange this world's page on your site. It's the site's homepage when only one world publishes to it. On phones, everything stacks in one column.",
+      "Problems": "Not saved yet: the marked blocks need attention. Fill them in or remove them, then save again.",
+      "LayoutLegend": "Layout",
+      "AddLegend": "Add a block",
+      "AddHint": "Click to add to the main column, or drag to where you want it. Drag blocks below to rearrange them, or use their arrows.",
+      "Full": "That's the most blocks a home page can have ({max}). Remove one to add another.",
+      "Empty": "Drag a block here",
+      "StatusStandard": "This is the standard home page.",
+      "StatusCustom": "This is your own arrangement.",
+      "UseStandard": "Back to Standard",
+      "MoveUp": "Move up",
+      "MoveDown": "Move down",
+      "Edit": "Block settings",
+      "Remove": "Remove block",
+      "Choose": "Choose…",
+      "All": "All",
+      "Missing": "(deleted)",
+      "NotPublished": "{name} (not published)",
+      "BrowseFiles": "Browse files",
+      "Template": {
+        "sidebar-right": "Sidebar right",
+        "sidebar-left": "Sidebar left",
+        "halves": "Two equal",
+        "thirds": "Three equal",
+        "single": "One column"
+      },
+      "Region": {
+        "top": "Top, full width",
+        "main": "Main column",
+        "side": "Second column",
+        "extra": "Third column",
+        "bottom": "Bottom, full width"
+      },
+      "Block": {
+        "recent": "Recent Posts",
+        "journal": "Journal",
+        "page": "Page",
+        "text": "Text",
+        "image": "Image",
+        "browse": "Browse",
+        "authors": "Authors",
+        "tags": "Tags",
+        "links": "Links"
+      },
+      "BlockHint": {
+        "recent": "The newest posts from every journal.",
+        "journal": "One journal's posts, in that journal's own post order.",
+        "page": "The full text of one published page.",
+        "text": "A short message of your own. For anything with formatting, publish a page and use a Page block.",
+        "image": "A picture, copied to your site when you publish.",
+        "browse": "Your sections and journals.",
+        "authors": "Everyone who has written a post.",
+        "tags": "Every tag in use.",
+        "links": "Your Homepage Links, here instead of in the footer. Shows nothing if you haven't added any."
+      },
+      "Field": {
+        "title": "Heading",
+        "count": "How many posts",
+        "countAll": "How many posts (blank for all)",
+        "look": "Show as",
+        "journal": "Journal",
+        "page": "Page",
+        "showTitle": "Show the page's title and front image",
+        "text": "Text (leave an empty line between paragraphs)",
+        "src": "Image",
+        "alt": "Description, for people who can't see it",
+        "href": "Link when clicked (optional)"
+      },
+      "DefaultTitle": {
+        "recent": "Recent Posts",
+        "journal": "The journal's name",
+        "text": "No heading",
+        "browse": "Browse",
+        "authors": "Authors",
+        "tags": "Tags",
+        "links": "Links"
+      },
+      "Look": {
+        "list": "List",
+        "cards": "Cards with pictures"
+      },
+      "Problem": {
+        "incomplete": {
+          "journal": "Choose a journal.",
+          "page": "Choose a page.",
+          "text": "Write some text.",
+          "image": "Choose an image."
+        },
+        "badLink": {
+          "image": "The link needs a full address starting with https://, or a path on your site starting with /."
+        }
+      }
     }
   }
 }

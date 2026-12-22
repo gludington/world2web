@@ -302,6 +302,23 @@ change and a click of Publish, same as everything else.
   actual URLs. Changing it moves every journal/post URL on the site (old links 404 after the next
   deploy), so it's meant to be set once early on, not changed casually.
 
+### Home page layout
+
+**Home Page → Arrange Home Page** (`scripts/home-builder.js`) saves the `homeLayout` world setting,
+which is per world, so it's published in `content/worlds/<world>/world-config.json` rather than
+`site-config.json`. `{}` means the standard page, and then `homeLayout` is left out of the file.
+
+- `scripts/home-layout.js` is the data model (templates, block types, cleaning, moving blocks), with
+  no Foundry globals. `packages/site/src/lib/home-layout.ts` reads the same shape on the site, and
+  `components/HomeBlock.astro` renders each block. **A new template or block type needs both
+  halves**, plus its text in `lang/en.json` (a test checks that). The site skips types it doesn't
+  know.
+- Journals and pages are stored by UUID, so renaming one doesn't break the layout. A block whose
+  journal or page is no longer published shows nothing.
+- Image blocks go through `assets.js` like every other image.
+- A custom layout overrides the per-journal **Homepage** choice in Publishing Settings, which is
+  disabled while one is in use.
+
 ## Output shape
 
 ```jsonc

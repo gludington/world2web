@@ -21,8 +21,9 @@ interface TagEntry {
 
 interface Props {
   posts: CollectionEntry<"posts">[];
+  title?: string;
 }
-const { posts } = Astro.props;
+const { posts, title = "Tags" } = Astro.props;
 
 const tags = new Map<string, TagEntry>();
 for (const post of posts) {
@@ -41,7 +42,7 @@ const sortedTags = Array.from(tags.values()).sort((a, b) => a.name.localeCompare
 
 { sortedTags.length > 0 && (
   <section class="panel tag-cloud-panel">
-    <h2 class="panel-title">Tags</h2>
+    <h2 class="panel-title">{title}</h2>
     <div class="tag-container">
       {sortedTags.map((tag) => (
         <a href={tagRoute ? tagRoute(tag) : `#tags/${tag}`} class="tag-item">

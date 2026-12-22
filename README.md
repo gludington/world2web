@@ -49,6 +49,14 @@ is also online at [world2web.loodingdongs.com](https://world2web.loodingdongs.co
 4. **Click Publish to Web** at the top of the Journals sidebar. Your site rebuilds with the new
    posts a few minutes later.
 
+### Arranging your home page
+
+In the module settings, **Home Page → Arrange Home Page** lets you choose what your world's home
+page shows and where. Pick a layout (a sidebar on either side, two or three equal columns, or one
+column), then add blocks and drag them into place: recent posts, one journal's posts, a page's full
+text, a short message, an image, or the Browse, Authors, Tags and Links lists. **Back to Standard**
+undoes it all. The change goes live with your next **Publish to Web**.
+
 ### Letting players publish
 
 Turn on **Allow Player Self-Publish** in the module settings. Players can then publish journals
@@ -57,7 +65,7 @@ they own, and their posts appear under their character's name and portrait.
 ## What your site includes
 
 A chronological list of posts on the homepage, a page per journal, per-author and per-tag archives,
-sections that follow your Foundry folder structure, full-text search, links between posts (Foundry
+a home page you can arrange yourself, sections that follow your Foundry folder structure, full-text search, links between posts (Foundry
 `@UUID` links become real links), a choice of built-in themes, and optional homepage links (a
 Discord invite, a wiki) set in the module settings.
 

@@ -84,7 +84,18 @@ function collectAssetUrls(payload) {
       for (const src of extractImageSrcs(post.html ?? "")) urls.add(src);
     }
   }
+  for (const block of homeImageBlocks(payload)) urls.add(block.src);
   return [...urls];
+}
+
+/**
+ * @param {object} payload
+ * @returns {object[]} The image blocks of the world's home page layout (see home-layout.js).
+ */
+function homeImageBlocks(payload) {
+  return Object.values(payload.worldConfig?.homeLayout?.regions ?? {})
+    .flat()
+    .filter((block) => block.type === "image" && block.src);
 }
 
 /**
@@ -114,6 +125,9 @@ export function rewriteAssetReferences(payload, urlMap) {
       }
       post.html = rewriteImageSrcs(post.html ?? "", urlMap);
     }
+  }
+  for (const block of homeImageBlocks(payload)) {
+    if (urlMap.has(block.src)) block.src = urlMap.get(block.src);
   }
 }
 

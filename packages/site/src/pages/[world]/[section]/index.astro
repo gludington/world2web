@@ -1,6 +1,7 @@
 ---
 import Layout from "../../../layouts/Layout.astro";
 import { getSiteConfig } from "../../../lib/config";
+import { homeShowsLinks } from "../../../lib/home-layout";
 import { getPublishedPosts } from "../../../lib/posts";
 import { worldLabel } from "../../../lib/routes";
 import WorldIndex from "../../../components/WorldIndex.astro";
@@ -35,5 +36,6 @@ const siteName = getSiteConfig().siteName;
     currentLabel={worldLabel(world)}/>
   <h1>{worldLabel(world)}</h1>
   <WorldIndex world={world} />
-  <HomepageLinks slot="footer" worlds={[world]} />
+  {/* Unless the home page layout already shows them in a Links block. */}
+  {!homeShowsLinks(world) && <HomepageLinks slot="footer" worlds={[world]} />}
 </Layout>

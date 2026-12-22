@@ -14,6 +14,8 @@ import { commitChanges, readRepoFile, checkRepoAccess } from "./github.js";
 import { planSitePin, isSiteVersionPublished } from "./site-version.js";
 import { collectAssets, rewriteAssetReferences } from "./assets.js";
 import { scopedDeletionUuids } from "./ownership.js";
+import { openHomeBuilderDialog } from "./home-builder.js";
+import { cleanHomeLayout } from "./home-layout.js";
 
 const MODULE_ID = "world2web";
 const I18N_NS = "WORLD2WEB";
@@ -318,6 +320,33 @@ Hooks.once("init", () => {
     config: true,
     type: String,
     default: "World2Web",
+  });
+
+  // This world's home page on the site, as arranged in the Home Page editor
+  // (home-builder.js). {} means the standard page. See home-layout.js.
+  game.settings.register(MODULE_ID, "homeLayout", {
+    scope: "world",
+    config: false,
+    type: Object,
+    default: {},
+  });
+
+  class HomeBuilderMenu extends foundry.applications.api.ApplicationV2 {
+    static DEFAULT_OPTIONS = { id: "world2web-home-builder-menu" };
+
+    async render(...args) {
+      await openHomeBuilderDialog({ t, openDialog, escapeHtml });
+      return this;
+    }
+  }
+
+  game.settings.registerMenu(MODULE_ID, "homeBuilderMenu", {
+    name: "WORLD2WEB.Settings.HomeLayout.Name",
+    label: "WORLD2WEB.Settings.HomeLayout.Label",
+    hint: "WORLD2WEB.Settings.HomeLayout.Hint",
+    icon: "fa-solid fa-table-columns",
+    type: HomeBuilderMenu,
+    restricted: true,
   });
 
   // Links in a footer on the site's home pages -- e.g. a module's install
@@ -1456,6 +1485,9 @@ async function openJournalConfigDialog(entry) {
   const config = entry.flags?.[MODULE_ID] ?? {};
   const defaultAuthor = resolveDefaultAuthor(entry);
   const defaultRoot = resolveDefaultRoot(entry);
+  // A home page arranged in the Home Page editor says for itself which
+  // journals it shows, so the Homepage choice below does nothing then.
+  const homeIsCustom = !!cleanHomeLayout(game.settings.get(MODULE_ID, "homeLayout"));
 
   const content = `
     <fieldset>
@@ -1508,12 +1540,12 @@ async function openJournalConfigDialog(entry) {
         game.user.isGM
           ? `<div class="form-group">
         <label>${t("Dialog.HomepageLabel")}</label>
-        <select name="homepage">
+        <select name="homepage" ${homeIsCustom ? "disabled" : ""}>
           <option value="none" ${!["above", "replace"].includes(config.homepage) ? "selected" : ""}>${t("Dialog.HomepageNone")}</option>
           <option value="above" ${config.homepage === "above" ? "selected" : ""}>${t("Dialog.HomepageAbove")}</option>
           <option value="replace" ${config.homepage === "replace" ? "selected" : ""}>${t("Dialog.HomepageReplace")}</option>
         </select>
-        <p class="hint">${t("Dialog.HomepageHint")}</p>
+        <p class="hint">${t(homeIsCustom ? "Dialog.HomepageCustomHint" : "Dialog.HomepageHint")}</p>
       </div>`
           : ""
       }
