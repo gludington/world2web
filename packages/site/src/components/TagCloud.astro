@@ -1,7 +1,7 @@
 ---
 import type { CollectionEntry } from "astro:content";
 import { tagRoute } from "../lib/routes";
-import { slugifyTag } from "../lib/tags";
+import { tagCount, tagsInPost } from "../lib/tags";
 
 // Every tag that currently has at least one post within whatever scope the
 // caller hands in -- "active" in the sense that its /<world>/tags/<tag>/
@@ -27,13 +27,13 @@ const { posts, title = "Tags" } = Astro.props;
 
 const tags = new Map<string, TagEntry>();
 for (const post of posts) {
-  for (const tagName of post.data.tags) {
-    const tagSlug = slugifyTag(tagName);
+  for (const tag of tagsInPost(post)) {
+    const { slug: tagSlug, name: tagName } = tag;
     const key = `${post.data.world}/${tagSlug}`;
     if (!tags.has(key)) {
       tags.set(key, { name: tagName, world: post.data.world, tagSlug, count: 0 });
     }
-    tags.get(key)!.count += 1;
+    tags.get(key)!.count += tagCount(tag);
   }
 }
 

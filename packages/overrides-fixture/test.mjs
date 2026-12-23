@@ -99,3 +99,12 @@ test("a timeline page shows its events by date, with a tag filter", () => {
   assert.match(html, /<a href="\/test\/journals\/log\/first-post\/">the first post<\/a>/);
   assert.doesNotMatch(html, /Older sites show this/);
 });
+
+test("events' tags reach the tag cloud and tag pages, listed under their timeline", () => {
+  const cloud = page("test/journals/index.html");
+  assert.match(cloud, /href="\/test\/tags\/elves\/"[^>]*>\s*<span[^>]*>Elves<\/span>\s*<span[^>]*>\(2\)/);
+  const elves = page("test/tags/elves/index.html");
+  assert.match(elves, /href="\/test\/journals\/chronicle\/timeline\/\?tag=elves"/);
+  assertInOrder(elves, ["(2)", 'timeline/#war"', ">340s<", "The war of the elves.", 'timeline/#bell"', "The bell rings in the first post."]);
+  assert.match(page("test/tags/the-bell/index.html"), /#bell"/);
+});
