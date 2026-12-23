@@ -124,6 +124,12 @@ export function rewriteAssetReferences(payload, urlMap) {
         post.frontImage = urlMap.get(post.frontImage);
       }
       post.html = rewriteImageSrcs(post.html ?? "", urlMap);
+      if (post.timeline) {
+        post.timeline.intro = rewriteImageSrcs(post.timeline.intro, urlMap);
+        for (const event of post.timeline.eras.flatMap((era) => era.dates).flatMap((date) => date.events)) {
+          event.html = rewriteImageSrcs(event.html, urlMap);
+        }
+      }
     }
   }
   for (const block of homeImageBlocks(payload)) {

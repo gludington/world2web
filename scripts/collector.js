@@ -44,6 +44,7 @@
 import { cleanHomeLayout, publishableHomeLayout } from "./home-layout.js";
 import { extractBiography } from "./biography.js";
 import { stripUnrevealedSecrets } from "./secrets.js";
+import { resolveTimeline, timelineToHtml } from "./timeline.js";
 
 const NS = "world2web";
 
@@ -72,6 +73,7 @@ const NS = "world2web";
  * @property {Author} author
  * @property {string[]} tags Never `null`/`undefined`; can be `[]` only if the parent journal's own
  *   tags are `[]`.
+ * @property {object} [timeline] Only for a timeline page: {@link resolveTimeline}'s result.
  * @property {string} frontImage An absolute URL, or `""` (never `null`) if unset.
  * @property {number} sortIndex Foundry's own `page.sort` -- native drag-to-reorder position.
  * @property {number} publishedAt
@@ -231,6 +233,32 @@ export function resolveRelativeUuids(html, pageUuid) {
   });
 }
 
+/** Text written in Foundry, ready for the site. See {@link renderPageHtml}. */
+function renderTextHtml(html, page) {
+  // Secrets first: nothing inside an unrevealed secret block (text, images,
+  // links) should be processed or published at all.
+  return resolveRelativeUuids(resolveImageSrcsInHtml(stripUnrevealedSecrets(html)), page.uuid);
+}
+
+/**
+ * A timeline page as the site shows it (see timeline.js), worked out afresh rather than read from
+ * the page's text.
+ *
+ * @param {JournalEntryPage} page
+ * @returns {ReturnType<typeof resolveTimeline>|null} `null` for any other page.
+ */
+function renderTimeline(page) {
+  const timeline = page.type === "text" ? page.flags?.[NS]?.timeline : null;
+  if (!timeline) return null;
+  // Foundry cleans a page's text when it's saved, but not its flags.
+  const clean = globalThis.foundry?.utils?.cleanHTML ?? ((html) => html);
+  const ready = (html) => renderTextHtml(clean(html ?? ""), page);
+  const events = timeline.events
+    .map((event) => ({ ...event, html: ready(event.html) }))
+    .filter((event) => event.html.trim()); // nothing left once its secrets are out
+  return resolveTimeline({ ...timeline, intro: ready(timeline.intro), events });
+}
+
 /**
  * Renders a page's body to the site's raw-HTML-passthrough model. Text pages are already
  * ProseMirror-authored HTML, used verbatim apart from resolving `<img src>` (see
@@ -244,12 +272,7 @@ export function resolveRelativeUuids(html, pageUuid) {
  *   this for a non-publishable type.
  */
 function renderPageHtml(page) {
-  if (page.type === "text") {
-    // Secrets first: nothing inside an unrevealed secret block (text, images,
-    // links) should be processed or published at all.
-    const visible = stripUnrevealedSecrets(page.text?.content ?? "");
-    return resolveRelativeUuids(resolveImageSrcsInHtml(visible), page.uuid);
-  }
+  if (page.type === "text") return renderTextHtml(page.text?.content ?? "", page);
   if (page.type === "image") {
     const caption = page.image?.caption?.trim?.() || "";
     const img = `<img src="${escapeHtml(resolveAssetUrl(page.src))}" alt="${escapeHtml(caption)}">`;
@@ -550,10 +573,12 @@ function collectPost(page, forceUnpublished, journalAuthor, journalTags) {
   if (!publish?.publishedAt) return null;
   if (!isPageTypePublishable(page)) return null;
 
+  const timeline = renderTimeline(page);
   return {
     uuid: page.uuid,
     title: page.name,
-    html: renderPageHtml(page),
+    html: timeline ? timelineToHtml(timeline) : renderPageHtml(page),
+    ...(timeline && { timeline }),
     author: resolvePostAuthor(page, journalAuthor),
     tags: resolvePostTags(page, journalTags),
     frontImage: resolvePostFrontImage(page),

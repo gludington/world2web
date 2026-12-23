@@ -242,3 +242,120 @@
   justify-content: space-between;
   gap: 0.5rem;
 }
+
+/* --- Timelines (scripts/timeline-editor.js) -------------------------------- */
+
+.w2w-timeline-bar,
+.w2w-timeline-known {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.25rem 0;
+}
+
+.w2w-timeline-bar button,
+.w2w-timeline-known button,
+.w2w-timeline [data-act="restore"],
+.w2w-timeline-form [data-act="add-row"] {
+  flex: 0 0 auto;
+  width: auto;
+  height: auto;
+  min-height: 1.75rem;
+}
+
+.w2w-timeline-known button[aria-pressed="true"] {
+  outline: 2px solid var(--color-warm-2, #c9593f);
+}
+
+.w2w-timeline-event {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  font-size: var(--font-size-12, 0.75rem);
+}
+
+.w2w-timeline-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.6rem;
+  opacity: 0.8;
+}
+
+.w2w-timeline-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.15rem;
+  margin-left: auto;
+  opacity: 0.35;
+}
+
+.w2w-timeline li:hover .w2w-timeline-actions,
+.w2w-timeline-actions:focus-within {
+  opacity: 1;
+}
+
+.w2w-timeline-actions button {
+  width: 1.5rem;
+  height: 1.5rem;
+  min-height: 0;
+}
+
+/* Whether an event is GM only is set in the event itself. */
+.w2w-timeline secret-block > button {
+  display: none;
+}
+
+.w2w-timeline-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.w2w-timeline-form p {
+  margin: 0;
+}
+
+.w2w-timeline-form label:not(.checkbox) {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.w2w-timeline-form label[hidden] {
+  display: none;
+}
+
+.w2w-timeline-when,
+.w2w-timeline-date,
+.w2w-timeline-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.w2w-timeline-date input {
+  width: 6rem;
+}
+
+.w2w-timeline-row {
+  align-items: flex-end;
+  margin-bottom: 0.4rem;
+}
+
+.w2w-timeline-row > input {
+  flex: 1 1 10rem;
+}
+
+.w2w-timeline-row .w2w-timeline-date {
+  flex-wrap: nowrap;
+}
+
+.w2w-timeline-row .w2w-timeline-date input {
+  width: 4rem;
+}
+
+.w2w-timeline-row button {
+  flex: 0 0 auto;
+}

@@ -1,0 +1,512 @@
+/**
+ * Timelines in Foundry. A timeline is a text page with `flags.world2web.timeline` (see timeline.js)
+ * and its own sheet: reading it, anyone who can edit it gets buttons to add, change and order
+ * events. Every change rewrites the page's text, so the page still reads normally in any other
+ * sheet, or with this module turned off.
+ */
+import {
+  DEFAULT_CALENDAR,
+  calendarDate,
+  changeCalendar,
+  dateName,
+  dayNumber,
+  emptyTimeline,
+  eventBeside,
+  findToday,
+  importTimeline,
+  moveEvent,
+  plainText,
+  putEvent,
+  relativeName,
+  removeEvent,
+  resolveTimeline,
+  timelineTags,
+  timelineToHtml,
+  unwrapParagraph,
+} from "./timeline.js";
+
+const MODULE_ID = "world2web";
+const SHEET_ID = `${MODULE_ID}.TimelineSheet`;
+
+/** main.js's own helpers, given to {@link registerTimelines}. */
+let t, esc, openDialog;
+
+const getTimeline = (page) => page?.flags?.[MODULE_ID]?.timeline ?? null;
+const pageHtml = (timeline) => timelineToHtml(resolveTimeline(timeline, { includeGmOnly: true }));
+const splitTags = (text) => [...new Set(text.split(",").map((tag) => tag.trim()).filter(Boolean))];
+const icon = (name) => `<i class="fa-solid ${name}" aria-hidden="true"></i>`;
+
+/** What to save on a page for it to show `timeline`. */
+function pageData(timeline) {
+  return { "text.content": pageHtml(timeline), "text.markdown": "", [`flags.${MODULE_ID}.timeline`]: timeline };
+}
+
+/** Applies `change` to the timeline as it is now, which may be newer than when a dialog opened. */
+async function changeTimeline(page, change) {
+  await page.update(pageData(change(getTimeline(page))));
+}
+
+/** Called once, from the `init` hook. */
+export function registerTimelines(helpers) {
+  t = (key, data) => helpers.t(`Timeline.${key}`, data);
+  esc = helpers.escapeHtml;
+  openDialog = helpers.openDialog;
+
+  const { DocumentSheetConfig } = foundry.applications.apps;
+  DocumentSheetConfig.registerSheet(JournalEntryPage, MODULE_ID, createSheetClass(), {
+    types: ["text"],
+    label: "WORLD2WEB.Timeline.SheetName",
+    makeDefault: false,
+    canBeDefault: false, // of no use to a page that isn't a timeline
+    canConfigure: false,
+  });
+
+  Hooks.on("getJournalEntryPageContextOptions", (app, options) => {
+    const pageOf = (li) => app.document.pages.get(li.dataset.pageId);
+    const visible = (li) => canMakeTimeline(pageOf(li));
+    const label = "WORLD2WEB.Timeline.Make";
+    // v14 renamed every one of these.
+    options.push(
+      game.release.generation >= 14
+        ? { label, icon: "fa-solid fa-timeline", visible, onClick: (event, li) => openMakeTimelineDialog(pageOf(li)) }
+        : { name: label, icon: icon("fa-timeline"), condition: visible, callback: (li) => openMakeTimelineDialog(pageOf(li)) },
+    );
+  });
+
+  // The same, from the page's own editor window.
+  Hooks.on("renderJournalEntryPageProseMirrorSheet", (app) => {
+    const header = app.element?.querySelector?.(".window-header");
+    if (!header || header.querySelector(".world2web-make-timeline") || !canMakeTimeline(app.document)) return;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "header-control icon fa-solid fa-timeline world2web-make-timeline";
+    button.dataset.tooltip = t("Make");
+    button.setAttribute("aria-label", t("Make"));
+    button.addEventListener("click", () => openMakeTimelineDialog(app.document));
+    header.querySelector('[data-action="close"]')?.before(button);
+  });
+}
+
+function canMakeTimeline(page) {
+  return page?.type === "text" && !getTimeline(page) && page.isOwner && page.parent.isOwner && !page.pack;
+}
+
+// --- The sheet ---------------------------------------------------------------
+
+function createSheetClass() {
+  const Base = foundry.applications.sheets.journal.JournalEntryPageProseMirrorSheet;
+  return class TimelineSheet extends Base {
+    static DEFAULT_OPTIONS = {
+      window: { icon: "fa-solid fa-timeline" },
+      position: { height: "auto" },
+    };
+
+    // No text editor: anything typed there would be lost at the next change.
+    static EDIT_PARTS = { header: Base.EDIT_PARTS.header, footer: Base.EDIT_PARTS.footer };
+
+    async _onRender(context, options) {
+      await super._onRender(context, options);
+      const timeline = getTimeline(this.page);
+      if (!timeline || !this.page.isOwner || this.page.parent.pack) return;
+      if (this.isView) decorateView(this.element, this.page, timeline);
+      else {
+        this.element.querySelector(".journal-footer")?.before(toolbar(this.page, timeline));
+      }
+    }
+  };
+}
+
+function toolbar(page, timeline) {
+  const bar = document.createElement("div");
+  bar.className = "w2w-timeline-bar";
+  const today = dateName(dayNumber(timeline.today, timeline.calendar), timeline.calendar);
+  bar.innerHTML = `
+    <button type="button" data-act="add">${icon("fa-plus")} ${t("Add")}</button>
+    <button type="button" data-act="settings">${icon("fa-calendar-day")} ${t("TodayIs", { date: esc(today) })}</button>
+    <button type="button" data-act="next-day">${icon("fa-forward-step")} ${t("NextDay")}</button>`;
+  bar.addEventListener("click", (event) => {
+    const act = event.target.closest("[data-act]")?.dataset.act;
+    if (act === "add") openEventDialog(page);
+    if (act === "settings") openSettingsDialog(page);
+    if (act === "next-day") changeTimeline(page, (current) => withToday(current, 1));
+  });
+  return bar;
+}
+
+function withToday(timeline, step) {
+  const day = dayNumber(timeline.today, timeline.calendar) + step;
+  return { ...timeline, today: calendarDate(day, timeline.calendar) };
+}
+
+function decorateView(root, page, timeline) {
+  const content = root.querySelector(".journal-page-content");
+  if (!content) return;
+  content.classList.add("w2w-timeline");
+  content.prepend(toolbar(page, timeline));
+
+  // Typed over in another editor (or with the module off): the timeline is
+  // what gets published, so say so rather than let the two drift apart.
+  if (plainText(page.text?.content ?? "") !== plainText(pageHtml(timeline))) {
+    content.insertAdjacentHTML("afterbegin", `
+      <p class="notification warning">${t("ChangedByHand")}
+        <button type="button" data-act="restore">${t("Restore")}</button></p>`);
+    content.querySelector('[data-act="restore"]').addEventListener("click", () => changeTimeline(page, (same) => same));
+  }
+
+  for (const li of content.querySelectorAll("[data-w2w-event]")) {
+    const id = li.dataset.w2wEvent;
+    const event = timeline.events.find((e) => e.id === id);
+    if (!event) continue;
+    const button = (act, name, label, off = false) =>
+      `<button type="button" class="icon fa-solid ${name}" data-act="${act}" aria-label="${label}" data-tooltip="${label}" ${off ? "disabled" : ""}></button>`;
+    li.insertAdjacentHTML("beforeend", `
+      <div class="w2w-timeline-event">
+        <span class="w2w-timeline-tags">${event.tags.map((tag) => `<span>${esc(tag)}</span>`).join("")}</span>
+        <span class="w2w-timeline-actions">
+          ${button("up", "fa-arrow-up", t("Earlier"), !eventBeside(timeline, id, -1))}
+          ${button("down", "fa-arrow-down", t("Later"), !eventBeside(timeline, id, 1))}
+          ${button("edit", "fa-pen", t("Edit"))}
+        </span>
+      </div>`);
+    li.querySelector(".w2w-timeline-event").addEventListener("click", (e) => {
+      const act = e.target.closest("[data-act]")?.dataset.act;
+      if (act === "edit") openEventDialog(page, event);
+      if (act === "up" || act === "down") changeTimeline(page, (current) => moveEvent(current, id, act === "up" ? -1 : 1));
+    });
+  }
+}
+
+// --- Dialogs -----------------------------------------------------------------
+
+/**
+ * openDialog(), with `wire` run on the dialog once it's on screen.
+ *
+ * @returns {Promise<object|string|null>} What `read` made of the form if saved; otherwise the
+ *   button's action, or null if closed.
+ */
+async function ask({ id, title, content, wire, read, buttons = [], width = 560, save = "WORLD2WEB.Dialog.Save" }) {
+  const hookId = Hooks.on("renderDialogV2", (app, element) => {
+    if (app.id !== id) return;
+    Hooks.off("renderDialogV2", hookId);
+    wire?.(element instanceof HTMLElement ? element : element[0]);
+  });
+  try {
+    return await openDialog({
+      id,
+      window: { title },
+      position: { width },
+      content: `<div class="w2w-timeline-form">${content}</div>`,
+      buttons: [
+        { action: "save", label: save, icon: "fa-solid fa-check", default: true, callback: (event, button) => read(button.form) },
+        ...buttons,
+        { action: "cancel", label: "WORLD2WEB.Dialog.Cancel", icon: "fa-solid fa-xmark" },
+      ],
+      rejectClose: false,
+    });
+  } finally {
+    Hooks.off("renderDialogV2", hookId); // in case it never rendered
+  }
+}
+
+const isAnswer = (result) => !!result && typeof result === "object";
+const errorHtml = (error) => (error ? `<p class="notification error">${error}</p>` : "");
+
+/** Foundry's text editor, put in place of `.w2w-timeline-text`. */
+function addTextEditor(root, value, page, height) {
+  const editor = foundry.applications.elements.HTMLProseMirrorElement.create({
+    name: "html", value, height, compact: true, documentUUID: page.uuid,
+  });
+  root.querySelector(".w2w-timeline-text").replaceChildren(editor);
+}
+
+const numberField = (name, value, label, min) =>
+  `<label>${label}<input type="number" name="${name}" value="${value ?? ""}" step="1" ${min === undefined ? "" : `min="${min}"`}></label>`;
+
+const dateFields = (date, prefix = "") => `
+  <span class="w2w-timeline-date">
+    ${numberField(`${prefix}year`, date?.year, t("Year"))}
+    ${numberField(`${prefix}moon`, date?.moon, t("Moon"), 1)}
+    ${numberField(`${prefix}day`, date?.day, t("Day"), 1)}
+  </span>`;
+
+function readDate(root, prefix = "") {
+  const read = (name) => root.querySelector(`[name="${prefix}${name}"]`).value.trim();
+  const number = (text) => (/^-?\d+$/.test(text) ? Number(text) : NaN);
+  return { year: number(read("year")), moon: number(read("moon")), day: number(read("day")) };
+}
+
+const isDate = ({ year, moon, day }, { daysPerMoon, moonsPerYear }) =>
+  Number.isInteger(year) && moon >= 1 && moon <= moonsPerYear && day >= 1 && day <= daysPerMoon;
+
+const badDate = ({ daysPerMoon, moonsPerYear }) => t("Problem.Date", { moons: moonsPerYear, days: daysPerMoon });
+
+/** Adds an event, or changes `existing`. */
+async function openEventDialog(page, existing = null) {
+  const start = getTimeline(page);
+  const { calendar } = start;
+  let draft = existing
+    ? { ...existing, date: calendarDate(existing.day, calendar), as: existing.words ? "words" : (existing.unit ?? "day") }
+    : { html: "", tags: [], words: "", date: start.today, as: "day" };
+  let error = "";
+
+  const read = (form) => ({
+    ...draft,
+    date: readDate(form),
+    as: form.elements.as.value,
+    words: form.elements.words.value.trim(),
+    html: unwrapParagraph(form.querySelector("prose-mirror").value ?? ""),
+    tags: splitTags(form.elements.tags.value),
+    unwitnessed: form.elements.unwitnessed.checked,
+    gmOnly: form.elements.gmOnly.checked,
+  });
+
+  const wire = (root) => {
+    addTextEditor(root, draft.html, page, 200);
+    const form = root.querySelector("form");
+    const tags = form.elements.tags;
+    const update = () => {
+      const { date, as, words } = { date: readDate(form), as: form.elements.as.value, words: form.elements.words.value.trim() };
+      form.querySelector(".w2w-timeline-words").hidden = as !== "words";
+      const day = dayNumber(date, calendar);
+      const now = dayNumber(getTimeline(page).today, calendar);
+      form.querySelector(".w2w-timeline-preview").textContent = !isDate(date, calendar)
+        ? badDate(calendar)
+        : t("ShownAs", { date: as === "words" ? words || "…" : relativeName({ day, unit: as }, now, calendar) + (as === "day" ? ` · ${dateName(day, calendar)}` : "") });
+      const chosen = new Set(splitTags(tags.value).map((tag) => tag.toLowerCase()));
+      for (const button of form.querySelectorAll("[data-tag]")) {
+        button.setAttribute("aria-pressed", String(chosen.has(button.dataset.tag.toLowerCase())));
+      }
+    };
+    form.addEventListener("input", update);
+    form.querySelector(".w2w-timeline-known")?.addEventListener("click", (event) => {
+      const tag = event.target.closest("[data-tag]")?.dataset.tag;
+      if (!tag) return;
+      const current = splitTags(tags.value);
+      const without = current.filter((other) => other.toLowerCase() !== tag.toLowerCase());
+      tags.value = (without.length < current.length ? without : [...current, tag]).join(", ");
+      update();
+    });
+    update();
+  };
+
+  for (;;) {
+    const known = timelineTags(getTimeline(page));
+    const result = await ask({
+      id: "world2web-timeline-event",
+      title: existing ? t("EditTitle") : t("Add"),
+      wire,
+      read,
+      buttons: existing ? [{ action: "delete", label: "WORLD2WEB.Timeline.Delete", icon: "fa-solid fa-trash" }] : [],
+      content: `
+        ${errorHtml(error)}
+        <div class="w2w-timeline-when">
+          ${dateFields(draft.date)}
+          <label>${t("ShowAs")}
+            <select name="as">${["day", "week", "moon", "year", "words"]
+              .map((as) => `<option value="${as}" ${as === draft.as ? "selected" : ""}>${t(`As.${as}`)}</option>`)
+              .join("")}</select></label>
+        </div>
+        <label class="w2w-timeline-words" hidden>${t("Words")}<input type="text" name="words" value="${esc(draft.words)}" placeholder="${t("WordsExample")}"></label>
+        <p class="hint w2w-timeline-preview"></p>
+        <div class="w2w-timeline-text"></div>
+        <label>${t("Tags")}<input type="text" name="tags" value="${esc(draft.tags.join(", "))}"></label>
+        ${known.length ? `<div class="w2w-timeline-known">${known.map((tag) => `<button type="button" data-tag="${esc(tag)}" aria-pressed="false">${esc(tag)}</button>`).join("")}</div>` : ""}
+        <label class="checkbox"><input type="checkbox" name="unwitnessed" ${draft.unwitnessed ? "checked" : ""}> ${t("Unwitnessed")}</label>
+        <label class="checkbox"><input type="checkbox" name="gmOnly" ${draft.gmOnly ? "checked" : ""}> ${t("GmOnly")}</label>`,
+    });
+
+    if (result === "delete") {
+      const sure = await foundry.applications.api.DialogV2.confirm({
+        window: { title: t("Delete") },
+        content: `<p>${t("DeleteConfirm", { text: esc(plainText(existing.html).slice(0, 120)) })}</p>`,
+      });
+      if (sure) return changeTimeline(page, (current) => removeEvent(current, existing.id));
+      continue;
+    }
+    if (!isAnswer(result)) return;
+
+    draft = result;
+    if (!isDate(draft.date, calendar)) error = badDate(calendar);
+    else if (!plainText(draft.html) && !/<img\b/i.test(draft.html)) error = t("Problem.Text");
+    else if (draft.as === "words" && !draft.words) error = t("Problem.Words");
+    else {
+      const { html, tags, as } = draft;
+      const event = {
+        id: existing?.id ?? foundry.utils.randomID(),
+        day: dayNumber(draft.date, calendar),
+        unit: as === "words" ? "year" : as,
+        words: as === "words" ? draft.words : "",
+        html,
+        tags,
+        unwitnessed: draft.unwitnessed,
+        gmOnly: draft.gmOnly,
+      };
+      return changeTimeline(page, (current) => putEvent(current, event));
+    }
+  }
+}
+
+function readCalendar(form) {
+  return { daysPerMoon: Number(form.elements.daysPerMoon.value), moonsPerYear: Number(form.elements.moonsPerYear.value) };
+}
+
+const isCalendar = ({ daysPerMoon, moonsPerYear }) =>
+  [daysPerMoon, moonsPerYear].every((n) => Number.isInteger(n) && n >= 1 && n <= 1000);
+
+const calendarFields = (calendar) => `
+  <span class="w2w-timeline-date">
+    ${numberField("daysPerMoon", calendar.daysPerMoon, t("DaysPerMoon"), 1)}
+    ${numberField("moonsPerYear", calendar.moonsPerYear, t("MoonsPerYear"), 1)}
+  </span>`;
+
+/** Today's date, the calendar, sections, notes on days, and the introduction. */
+async function openSettingsDialog(page) {
+  const start = getTimeline(page);
+  const dated = (list, text) => list.map((item) => ({ text: item[text], date: calendarDate(item.day, start.calendar) }));
+  let draft = {
+    today: start.today,
+    calendar: start.calendar,
+    intro: start.intro,
+    eras: dated(start.eras, "title"),
+    notes: dated(start.notes, "text"),
+  };
+  let error = "";
+
+  const row = ({ text = "", date = draft.today } = {}) => `
+    <div class="w2w-timeline-row">
+      <input type="text" name="text" value="${esc(text)}" aria-label="${t("Name")}">
+      ${dateFields(date)}
+      <button type="button" class="icon fa-solid fa-trash" data-act="remove" aria-label="${t("Remove")}"></button>
+    </div>`;
+  const list = (name, rows) => `
+    <fieldset data-list="${name}"><legend>${t(`List.${name}`)}</legend><p class="hint">${t(`ListHint.${name}`)}</p>
+      <div>${rows.map(row).join("")}</div>
+      <button type="button" data-act="add-row">${icon("fa-plus")} ${t(`ListAdd.${name}`)}</button></fieldset>`;
+  const readList = (form, name) =>
+    [...form.querySelectorAll(`[data-list="${name}"] .w2w-timeline-row`)]
+      .map((el) => ({ text: el.querySelector('[name="text"]').value.trim(), date: readDate(el) }))
+      .filter(({ text }) => text);
+
+  for (;;) {
+    const result = await ask({
+      id: "world2web-timeline-settings",
+      title: t("SettingsTitle"),
+      width: 620,
+      content: `
+        ${errorHtml(error)}
+        <fieldset><legend>${t("Today")}</legend>${dateFields(draft.today, "today-")}<p class="hint">${t("TodayHint")}</p></fieldset>
+        ${list("eras", draft.eras)}
+        ${list("notes", draft.notes)}
+        <fieldset><legend>${t("Intro")}</legend><div class="w2w-timeline-text"></div></fieldset>
+        <fieldset><legend>${t("Calendar")}</legend>${calendarFields(draft.calendar)}</fieldset>`,
+      wire: (root) => {
+        addTextEditor(root, draft.intro, page, 150);
+        root.querySelector("form").addEventListener("click", (event) => {
+          const act = event.target.closest("[data-act]");
+          if (act?.dataset.act === "remove") act.closest(".w2w-timeline-row").remove();
+          if (act?.dataset.act === "add-row") {
+            act.previousElementSibling.insertAdjacentHTML("beforeend", row());
+            act.previousElementSibling.lastElementChild.querySelector("input").focus();
+          }
+        });
+      },
+      read: (form) => ({
+        today: readDate(form, "today-"),
+        calendar: readCalendar(form),
+        intro: form.querySelector("prose-mirror").value ?? "",
+        eras: readList(form, "eras"),
+        notes: readList(form, "notes"),
+      }),
+    });
+    if (!isAnswer(result)) return;
+
+    draft = result;
+    const { today, calendar, intro } = draft;
+    if (!isCalendar(calendar)) error = t("Problem.Calendar");
+    else if (![{ date: today }, ...draft.eras, ...draft.notes].every(({ date }) => isDate(date, calendar))) error = badDate(calendar);
+    else {
+      const days = (rows, text) => rows.map((item) => ({ day: dayNumber(item.date, calendar), [text]: item.text }));
+      // Two notes for one day become one, or the first would be lost.
+      const notes = new Map();
+      for (const { day, text } of days(draft.notes, "text")) notes.set(day, notes.has(day) ? `${notes.get(day)} - ${text}` : text);
+      return changeTimeline(page, (current) => ({
+        ...changeCalendar(current, calendar),
+        today,
+        intro: plainText(intro) || /<img\b/i.test(intro) ? intro : "",
+        eras: days(draft.eras, "title"),
+        notes: [...notes].map(([day, text]) => ({ day, text })),
+      }));
+    }
+  }
+}
+
+/**
+ * Makes a timeline from a text page: beside it, leaving the original as it is, or in the page
+ * itself if there's nothing on it yet.
+ */
+async function openMakeTimelineDialog(page) {
+  const source = page.text?.content ?? "";
+  const isEmpty = !plainText(source);
+  let draft = { name: isEmpty ? page.name : t("NewName"), calendar: DEFAULT_CALENDAR, today: { year: "", ...findToday(source) } };
+  let error = "";
+
+  for (;;) {
+    const result = await ask({
+      id: "world2web-timeline-make",
+      title: t("Make"),
+      save: "WORLD2WEB.Timeline.MakeButton",
+      content: `
+        ${errorHtml(error)}
+        <p>${isEmpty ? t("MakeEmpty") : t("MakeFrom", { name: esc(page.name) })}</p>
+        ${isEmpty ? "" : `<label>${t("Name")}<input type="text" name="name" value="${esc(draft.name)}"></label>`}
+        <fieldset><legend>${t("Today")}</legend>${dateFields(draft.today)}<p class="hint">${t("TodayHint")}</p></fieldset>
+        <fieldset><legend>${t("Calendar")}</legend>${calendarFields(draft.calendar)}</fieldset>`,
+      read: (form) => ({
+        name: form.elements.name?.value.trim() || draft.name,
+        today: readDate(form),
+        calendar: readCalendar(form),
+      }),
+    });
+    if (!isAnswer(result)) return;
+
+    draft = result;
+    const { today, calendar } = draft;
+    if (!isCalendar(calendar)) error = t("Problem.Calendar");
+    else if (!isDate(today, calendar)) error = badDate(calendar);
+    else break;
+  }
+
+  const { name, today, calendar } = draft;
+  if (isEmpty) {
+    await page.update({ ...pageData(emptyTimeline({ calendar, today })), "flags.core.sheetClass": SHEET_ID });
+    return;
+  }
+  const { timeline, problems } = importTimeline(source, {
+    calendar, year: today.year, today, newId: () => foundry.utils.randomID(),
+  });
+  const [made] = await page.parent.createEmbeddedDocuments("JournalEntryPage", [{
+    name,
+    type: "text",
+    title: { ...page.title },
+    sort: page.sort + 1,
+    text: { content: pageHtml(timeline), format: CONST.JOURNAL_ENTRY_PAGE_FORMATS.HTML },
+    flags: { core: { sheetClass: SHEET_ID }, [MODULE_ID]: { timeline } },
+  }]);
+  page.parent.sheet.render(true, { pageId: made.id });
+  await showImportReport(timeline, problems);
+}
+
+async function showImportReport(timeline, problems) {
+  await openDialog({
+    id: "world2web-timeline-report",
+    window: { title: t("ReportTitle") },
+    content: `
+      <p>${t("ReportCount", { count: timeline.events.length })}</p>
+      ${problems.length ? `<p>${t("ReportProblems")}</p><ul>${problems
+        .map(({ text, reason }) => `<li><strong>${esc(text.slice(0, 160))}</strong>: ${t(`Reason.${reason}`)}</li>`)
+        .join("")}</ul>` : ""}
+      <p>${t("ReportOriginal")}</p>`,
+    buttons: [{ action: "ok", label: "WORLD2WEB.Timeline.Ok", icon: "fa-solid fa-check", default: true }],
+    rejectClose: false,
+  });
+}

@@ -274,6 +274,82 @@
           "image": "The link needs a full address starting with https://, or a path on your site starting with /."
         }
       }
+    },
+    "Timeline": {
+      "SheetName": "World2Web Timeline",
+      "Make": "Make a Timeline",
+      "MakeButton": "Make Timeline",
+      "MakeEmpty": "This page is empty, so it will become a new timeline. Add events to it in any order and they sort themselves by date.",
+      "MakeFrom": "Makes a new timeline page from <strong>{name}</strong>. The original page stays as it is. The biggest headings become sections, the headings under them become dates, and each bullet becomes an event.",
+      "NewName": "Timeline",
+      "Name": "Name",
+      "Year": "Year",
+      "Moon": "Moon",
+      "Day": "Day",
+      "Today": "Today in the game",
+      "TodayHint": "\"Days ago\" is counted from this date. Change it as your game moves on.",
+      "Calendar": "Calendar",
+      "DaysPerMoon": "Days in a moon",
+      "MoonsPerYear": "Moons in a year",
+      "Add": "Add Event",
+      "TodayIs": "Today: {date}",
+      "NextDay": "Next Day",
+      "Earlier": "Move up",
+      "Later": "Move down",
+      "Edit": "Edit event",
+      "EditTitle": "Edit Event",
+      "ShowAs": "Show the date as",
+      "As": {
+        "day": "The exact day",
+        "week": "Weeks ago",
+        "moon": "Moons ago",
+        "year": "Years ago",
+        "words": "My own words"
+      },
+      "Words": "Your own words",
+      "WordsExample": "e.g. 340s, or Long Ago",
+      "ShownAs": "Shown as: {date}",
+      "Tags": "Tags (comma-separated)",
+      "Unwitnessed": "Not witnessed by the party (shown in italics)",
+      "GmOnly": "GM only (hidden from players, never published)",
+      "Delete": "Delete Event",
+      "DeleteConfirm": "Delete this event? \"{text}\"",
+      "SettingsTitle": "Timeline Settings",
+      "Intro": "Introduction",
+      "Remove": "Remove",
+      "List": {
+        "eras": "Sections",
+        "notes": "Notes on days"
+      },
+      "ListHint": {
+        "eras": "Each section starts on its date and runs until the next one.",
+        "notes": "Shown beside the date, such as \"Full Moon\" or a deadline. The day appears even with no events."
+      },
+      "ListAdd": {
+        "eras": "Add Section",
+        "notes": "Add Note"
+      },
+      "ChangedByHand": "This page's text was changed in another editor. The timeline itself wasn't, and it's what gets published.",
+      "Restore": "Put the timeline's text back",
+      "Problem": {
+        "Date": "Check the date: moons go from 1 to {moons} and days from 1 to {days}, and it needs a year.",
+        "Text": "Write what happened.",
+        "Words": "Write the words to show for the date.",
+        "Calendar": "Days in a moon and moons in a year must be whole numbers from 1 to 1000."
+      },
+      "ReportTitle": "Timeline Made",
+      "ReportCount": "{count} events added.",
+      "ReportProblems": "Please check these:",
+      "ReportOriginal": "The original page hasn't changed. The new page isn't published until you publish it.",
+      "Ok": "OK",
+      "Reason": {
+        "guess": "this date is a guess.",
+        "unknown": "this date couldn't be read, so it stays right after the one before it.",
+        "mismatch": "these two dates don't agree. The calendar date was used.",
+        "leftover": "this text isn't in a list, so it was left out.",
+        "undated": "this event has no date.",
+        "secret": "this was in a secret block, so it was left out."
+      }
     }
   }
 }

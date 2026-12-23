@@ -20,7 +20,7 @@ const CLASS_ATTR_RE = /\bclass\s*=\s*(?:"([^"]*)"|'([^']*)')/i;
  * @param {string} openTag A `<section ...>` opening tag.
  * @returns {boolean} Whether it starts an unrevealed secret block.
  */
-function isUnrevealedSecret(openTag) {
+export function isUnrevealedSecret(openTag) {
   const match = openTag.match(CLASS_ATTR_RE);
   if (!match) return false;
   const classes = (match[1] ?? match[2] ?? "").split(/\s+/);

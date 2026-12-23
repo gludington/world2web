@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   DEFAULT_CALENDAR, calendarDate, dateName, dayNumber, importTimeline, parseDateName, parseWhen,
-  relativeName, resolveTimeline, timelineToHtml,
+  relativeName, resolveTimeline, timelineToHtml, changeCalendar, eventBeside, moveEvent, putEvent, removeEvent, timelineTags,
 } from "./timeline.js";
 
 const today = { year: 735, moon: 11, day: 8 };
@@ -48,7 +48,7 @@ test("eras begin at their day; empty ones and noted empty days are handled", () 
   const view = resolveTimeline({
     today,
     eras: [{ title: "Act II", day: now }, { title: "Act I", day: now - 9 }, { title: "Act III", day: now + 90 }],
-    notes: { [now + 1]: "Deadline" },
+    notes: [{ day: now + 1, text: "Deadline" }],
     events: [{ id: "a", day: now - 10, html: "" }, { id: "b", day: now - 9, html: "" }],
   });
   assert.deepEqual(view.eras.map((era) => [era.title, era.dates.length]), [["", 1], ["Act I", 1], ["Act II", 1]]);
@@ -106,4 +106,56 @@ test("reports a date that disagrees with its heading, and text it can't place", 
   assert.deepEqual(problems.map((problem) => problem.reason), ["mismatch", "leftover"]);
   assert.deepEqual(calendarDate(timeline.events[0].day), { year: 735, moon: 10, day: 6 });
   assert.throws(() => importTimeline("<h1>X</h1>", { year: 1 }), /Today/);
+});
+
+test("GM-only events are secret blocks in the page's text, and stay GM only when imported", async () => {
+  const { stripUnrevealedSecrets } = await import("./secrets.js");
+  const events = [
+    { id: "a", day: now - 3, html: "Seen", unit: "day", words: "" },
+    { id: "b", day: now - 3, html: "Hidden plan", unit: "day", words: "", gmOnly: true },
+    { id: "c", day: now - 3, html: "Seen too", unit: "day", words: "" },
+    { id: "d", day: now - 1, html: "Hidden day", unit: "day", words: "", gmOnly: true },
+  ];
+  const timeline = { today, events, eras: [{ title: "Act I", day: now - 3 }, { title: "The Betrayal", day: now - 1 }], notes: [{ day: now, text: "Full Moon" }] };
+  timeline.eras.push({ title: "Now", day: now });
+  const html = timelineToHtml(resolveTimeline(timeline, { includeGmOnly: true }));
+  const seen = stripUnrevealedSecrets(html);
+  assert.match(seen, /Seen.*Seen too/s);
+  assert.doesNotMatch(seen, /Hidden|Yesterday|Betrayal/);
+  const back = importTimeline(html, { year: 735 });
+  assert.deepEqual(back.timeline.events.map((e) => [e.html, e.gmOnly]), [["Seen", false], ["Hidden plan", true], ["Seen too", false], ["Hidden day", true]]);
+  assert.deepEqual(back.problems, [{ text: "The Betrayal", reason: "secret" }]);
+});
+
+test("a hand-written secret stays GM only, and its headings aren't carried over", () => {
+  const html = `<section class="secret"><p>Plot notes.</p></section><h1>Now</h1>
+<h2>Today</h2><h4>Tenth Moon 8th Day</h4><ul><li>One</li></ul>
+<section class="secret" id="x"><h4>Tenth Moon 9th Day - The Trap</h4><ul><li>Two</li></ul></section>`;
+  const { timeline, problems } = importTimeline(html, { year: 735 });
+  assert.equal(timeline.intro, "");
+  assert.deepEqual(timeline.events.map((e) => e.gmOnly), [false, true]);
+  assert.deepEqual(problems.map((p) => p.reason), ["leftover", "secret"]);
+  assert.doesNotMatch(JSON.stringify(resolveTimeline(timeline)), /Trap|Two|Plot/);
+});
+
+test("adds, changes, removes and orders events without touching the original", () => {
+  const timeline = { events: [{ id: "a", day: 1 }, { id: "b", day: 2 }, { id: "c", day: 1, tags: ["Elves"] }, { id: "d", day: 1, tags: ["elves", "Bell"] }] };
+  const ids = (value) => value.events.map((event) => event.id).join("");
+  assert.equal(ids(moveEvent(timeline, "a", 1)), "cbad");
+  assert.equal(ids(moveEvent(timeline, "a", -1)), "abcd");
+  assert.equal(eventBeside(timeline, "b", 1), undefined);
+  assert.equal(ids(putEvent(timeline, { id: "e", day: 1 })), "abcde");
+  assert.equal(putEvent(timeline, { id: "b", day: 9 }).events[1].day, 9);
+  assert.equal(ids(removeEvent(timeline, "c")), "abd");
+  assert.equal(ids(timeline), "abcd");
+  assert.deepEqual(timelineTags(timeline), ["Bell", "elves"]);
+});
+
+test("changing the calendar keeps each date's year, moon and day", () => {
+  const { timeline } = importTimeline(PAGE, { year: 735 });
+  const calendar = { daysPerMoon: 30, moonsPerYear: 13 };
+  const changed = changeCalendar(timeline, calendar);
+  timeline.events.forEach((event, i) => {
+    assert.deepEqual(calendarDate(changed.events[i].day, calendar), calendarDate(event.day, timeline.calendar));
+  });
 });

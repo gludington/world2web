@@ -5,7 +5,7 @@
  *     today: { year: 735, moon: 11, day: 8 },
  *     intro: "<p>…</p>",
  *     eras: [{ title: "Act I", day: 247226 }],
- *     notes: { 247247: "Full Moon" },
+ *     notes: [{ day: 247247, text: "Full Moon" }],
  *     events: [{ id, day, unit, words, html, tags, unwitnessed, gmOnly }] }
  *
  * `day` is a day number (see {@link dayNumber}), and all that sorting looks at; events on the same
@@ -13,9 +13,14 @@
  * otherwise worked out from today ("3 Days Ago"), in the event's own `unit`, so a date only known as
  * "6 weeks ago" isn't shown as an exact day.
  *
+ * It's stored on an ordinary text page, in `flags.world2web.timeline`, and the page's own text is
+ * written from it ({@link timelineToHtml}) -- so the page still reads normally without the module.
+ *
  * The site gets {@link resolveTimeline}'s result, already sorted and worded, so it needs none of the
  * calendar arithmetic (packages/site/src/content.config.ts has that shape).
  */
+
+import { isUnrevealedSecret } from "./secrets.js";
 
 export const DEFAULT_CALENDAR = { daysPerMoon: 28, moonsPerYear: 12 };
 
@@ -74,10 +79,13 @@ export function relativeName({ day, unit = "day" }, today, { daysPerMoon, moonsP
  * marked GM only.
  *
  * @param {object} timeline
+ * @param {{includeGmOnly?: boolean}} [options] True only for the page's text in Foundry, where such
+ *   events become secret blocks.
  * @returns {{intro: string, eras: {title: string, dates: {label: string, date: string, note: string,
  *   events: {id: string, html: string, tags: string[], unwitnessed: boolean}[]}[]}[]}}
  */
-export function resolveTimeline({ calendar = DEFAULT_CALENDAR, today, intro = "", eras = [], notes = {}, events = [] }) {
+export function resolveTimeline({ calendar = DEFAULT_CALENDAR, today, intro = "", eras = [], notes = [], events = [] }, { includeGmOnly = false } = {}) {
+  const noteOn = new Map(notes.map(({ day, text }) => [day, text]));
   const now = dayNumber(today, calendar);
   const groups = new Map();
   const group = (day, unit, words) => {
@@ -87,19 +95,21 @@ export function resolveTimeline({ calendar = DEFAULT_CALENDAR, today, intro = ""
         day,
         label: words || relativeName({ day, unit }, now, calendar),
         date: unit === "day" && !words ? dateName(day, calendar) : "",
-        note: unit === "day" && !words ? (notes[day] ?? "") : "",
+        note: unit === "day" && !words ? (noteOn.get(day) ?? "") : "",
         events: [],
       });
     }
     return groups.get(key);
   };
   // Sorting is stable, so a day's events stay in their stored order.
-  for (const event of [...events].filter((e) => !e.gmOnly).sort((a, b) => a.day - b.day)) {
+  for (const event of [...events].filter((e) => includeGmOnly || !e.gmOnly).sort((a, b) => a.day - b.day)) {
     const { id, html, tags = [], unwitnessed = false } = event;
-    group(event.day, event.unit ?? "day", event.words ?? "").events.push({ id, html, tags, unwitnessed });
+    group(event.day, event.unit ?? "day", event.words ?? "").events.push({
+      id, html, tags, unwitnessed, ...(event.gmOnly && { gmOnly: true }),
+    });
   }
   // A noted day shows even with nothing on it yet, such as a deadline.
-  for (const day of Object.keys(notes)) group(Number(day), "day", "");
+  for (const day of noteOn.keys()) group(day, "day", "");
 
   const dates = [...groups.values()].sort((a, b) => a.day - b.day);
   const starts = [...eras].sort((a, b) => a.day - b.day);
@@ -114,29 +124,109 @@ export function resolveTimeline({ calendar = DEFAULT_CALENDAR, today, intro = ""
 const escapeHtml = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /**
- * A resolved timeline as ordinary page text: for sites too old to know timelines, and as the way
- * out if someone stops using them. {@link importTimeline} can read it back.
+ * A resolved timeline as ordinary page text: the page's own text in Foundry, and what sites from
+ * before timelines show. {@link importTimeline} can read it back. GM-only events, if the timeline
+ * was resolved with them, go in Foundry's own secret blocks, along with any date that would
+ * otherwise give away that something is there.
  *
  * @param {ReturnType<typeof resolveTimeline>} view
  * @returns {string} HTML.
  */
 export function timelineToHtml({ intro, eras }) {
-  const event = ({ html, unwitnessed }) => {
+  const secret = (id, html) => `<section class="secret" id="secret-${id}">${html}</section>`;
+  const item = ({ id, html, unwitnessed }) => {
     const text = unwitnessed ? `<em>${html}</em>` : html;
-    return `<li>${/<(?:p|ul|ol|div|h[1-6]|table|blockquote)\b/i.test(html) ? text : `<p>${text}</p>`}</li>`;
+    const isBlock = /<(?:p|ul|ol|div|h[1-6]|table|blockquote)\b/i.test(html);
+    return `<li data-w2w-event="${escapeHtml(id)}">${isBlock ? text : `<p>${text}</p>`}</li>`;
   };
-  const date = ({ label, date: name, note, events }) =>
-    `<h2>${escapeHtml(label)}</h2>` +
-    (name ? `<h4>${escapeHtml([name, note].filter(Boolean).join(" - "))}</h4>` : "") +
-    (events.length ? `<ul>${events.map(event).join("")}</ul>` : "");
-  return intro + eras.map(({ title, dates }) => (title ? `<h1>${escapeHtml(title)}</h1>` : "") + dates.map(date).join("")).join("");
+  // A secret block can't sit inside a list, so each one gets a list of its own.
+  const lists = (events) => {
+    const runs = [];
+    for (const event of events) {
+      const run = runs.at(-1);
+      if (run && !run[0].gmOnly && !event.gmOnly) run.push(event);
+      else runs.push([event]);
+    }
+    return runs.map((run) => {
+      const list = `<ul>${run.map(item).join("")}</ul>`;
+      return run[0].gmOnly ? secret(run[0].id, list) : list;
+    });
+  };
+  const date = ({ label, date: name, note, events }) => {
+    const heading = `<h2>${escapeHtml(label)}</h2>` +
+      (name ? `<h4>${escapeHtml([name, note].filter(Boolean).join(" - "))}</h4>` : "");
+    if (!note && events.length && events.every((event) => event.gmOnly)) {
+      return secret(events[0].id, heading + `<ul>${events.map(item).join("")}</ul>`);
+    }
+    return heading + lists(events).join("");
+  };
+  const era = ({ title, dates }) => {
+    const hidden = dates.every(({ note, events }) => !note && events.length && events.every((event) => event.gmOnly));
+    const heading = title ? `<h1>${escapeHtml(title)}</h1>` : "";
+    return (hidden && heading ? secret(`era-${dates[0].events[0].id}`, heading) : heading) + dates.map(date).join("");
+  };
+  return intro + eras.map(era).join("");
+}
+
+// --- Changes -----------------------------------------------------------------
+// Each returns a new timeline and leaves the given one alone.
+
+const dateKey = (event) => `${event.day}|${event.unit ?? "day"}|${event.words ?? ""}`;
+
+/** Adds an event as the last of its day, or replaces the one with its id. */
+export function putEvent(timeline, event) {
+  const at = timeline.events.findIndex((e) => e.id === event.id);
+  const events = at < 0 ? [...timeline.events, event] : timeline.events.with(at, event);
+  return { ...timeline, events };
+}
+
+export function removeEvent(timeline, id) {
+  return { ...timeline, events: timeline.events.filter((event) => event.id !== id) };
+}
+
+/** The event `step` places from this one on the same date, or undefined at the end. */
+export function eventBeside(timeline, id, step) {
+  const event = timeline.events.find((e) => e.id === id);
+  if (!event) return undefined;
+  const sameDate = timeline.events.filter((e) => dateKey(e) === dateKey(event));
+  return sameDate[sameDate.indexOf(event) + step];
+}
+
+/** Swaps an event with the one before (-1) or after (1) it on the same date. */
+export function moveEvent(timeline, id, step) {
+  const other = eventBeside(timeline, id, step);
+  if (!other) return timeline;
+  const event = timeline.events.find((e) => e.id === id);
+  const swap = new Map([[event, other], [other, event]]);
+  return { ...timeline, events: timeline.events.map((e) => swap.get(e) ?? e) };
+}
+
+/** Changes the length of moons or years, keeping every date's year, moon and day where they fit. */
+export function changeCalendar(timeline, calendar) {
+  const { daysPerMoon, moonsPerYear } = calendar;
+  const move = (item) => {
+    const { year, moon, day } = calendarDate(item.day, timeline.calendar);
+    return { ...item, day: dayNumber({ year, moon: Math.min(moon, moonsPerYear), day: Math.min(day, daysPerMoon) }, calendar) };
+  };
+  return { ...timeline, calendar, eras: timeline.eras.map(move), notes: timeline.notes.map(move), events: timeline.events.map(move) };
+}
+
+/** @returns {string[]} Every tag in use, each once, A to Z. */
+export function timelineTags({ events }) {
+  const tags = new Map(events.flatMap((event) => event.tags ?? []).map((tag) => [tag.toLowerCase(), tag]));
+  return [...tags.values()].sort((a, b) => a.localeCompare(b));
+}
+
+/** A new, empty timeline. */
+export function emptyTimeline({ calendar = DEFAULT_CALENDAR, today, intro = "" }) {
+  return { calendar, today, intro, eras: [], notes: [], events: [] };
 }
 
 // --- Import ------------------------------------------------------------------
 
 const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 
-function plainText(html) {
+export function plainText(html) {
   return html
     .replace(/<[^>]*>/g, "")
     .replace(/&(?:#(\d+)|#x([\da-f]+)|(\w+));/gi, (all, dec, hex, name) =>
@@ -196,68 +286,88 @@ export function parseWhen(text, today, calendar = DEFAULT_CALENDAR) {
   return null;
 }
 
-/** The top-level blocks of `html`: headings, list items, and whatever else is there. */
+/**
+ * The top-level blocks of `html`: headings, list items, and whatever else is there. `secret` marks
+ * those in one of Foundry's secret blocks that hasn't been revealed.
+ */
 function* blocks(html) {
-  const TAG = /<(\/?)(h[1-6]|ul|ol|li)\b[^>]*>/gi;
+  const TAG = /<(\/?)(h[1-6]|ul|ol|li|section)\b[^>]*>/gi;
+  const sections = []; // for each one open, whether it's secret
+  const secret = () => sections.includes(true);
   let from = 0; // start of what hasn't been handed out yet
   let lists = 0;
   let item = -1;
   for (let m; (m = TAG.exec(html)); ) {
     const [tag, close, name] = [m[0], m[1], m[2].toLowerCase()];
     const end = m.index + tag.length;
-    if (name[0] === "h" && !lists) {
+    if (name === "section" && !lists) {
+      yield { type: "other", secret: secret(), html: html.slice(from, m.index) };
+      from = end;
+      if (close) sections.pop();
+      else sections.push(isUnrevealedSecret(tag));
+    } else if (name[0] === "h" && !lists) {
       if (!close) {
-        yield { type: "other", html: html.slice(from, m.index) };
+        yield { type: "other", secret: secret(), html: html.slice(from, m.index) };
         from = end;
       } else {
-        yield { type: "heading", level: Number(name[1]), html: html.slice(from, m.index) };
+        yield { type: "heading", secret: secret(), level: Number(name[1]), html: html.slice(from, m.index) };
         from = end;
       }
     } else if (name === "ul" || name === "ol") {
-      if (!close && lists++ === 0) yield { type: "other", html: html.slice(from, m.index) };
+      if (!close && lists++ === 0) yield { type: "other", secret: secret(), html: html.slice(from, m.index) };
       if (close && lists && --lists === 0) from = end;
     } else if (name === "li" && lists === 1) {
       if (!close) item = end;
       else if (item >= 0) {
-        yield { type: "item", html: html.slice(item, m.index) };
+        yield { type: "item", secret: secret(), html: html.slice(item, m.index) };
         item = -1;
       }
     }
   }
-  yield { type: "other", html: html.slice(from) };
+  yield { type: "other", secret: secret(), html: html.slice(from) };
+}
+
+/** An event's text without the paragraph around it, if that's all there is. */
+export function unwrapParagraph(html) {
+  const text = html.trim();
+  return (text.match(/<p\b/gi) ?? []).length === 1 ? text.replace(/^<p\b[^>]*>([\s\S]*?)<\/p>/i, "$1").trim() : text;
 }
 
 /** One bullet's text: no wrapper paragraph or pasted-in styling, and whether it was all italics. */
 function eventText(html) {
-  let text = html.replace(/<\/?span\b[^>]*>/gi, "").trim();
-  if ((text.match(/<p\b/gi) ?? []).length === 1) text = text.replace(/^<p\b[^>]*>([\s\S]*?)<\/p>/i, "$1").trim();
+  let text = unwrapParagraph(html.replace(/<\/?span\b[^>]*>/gi, ""));
   const unwitnessed = !!plainText(text) && !plainText(text.replace(/<(em|i)\b[^>]*>[\s\S]*?<\/\1>/gi, ""));
   if (unwitnessed) text = text.replace(/<\/?(?:em|i)\b[^>]*>/gi, "");
   return { html: text.trim(), unwitnessed };
 }
 
+/** @returns {{moon: number, day: number, note: string}|null} The calendar date under a "Today" heading. */
+export function findToday(html) {
+  const headings = [...blocks(html)].filter((part) => part.type === "heading").map((part) => plainText(part.html));
+  const at = headings.findIndex((text) => /^today$/i.test(text));
+  return at < 0 ? null : parseDateName(headings[at + 1] ?? "");
+}
+
 /**
  * Turns an ordinary timeline page into a timeline: top headings are eras, the headings below them
  * dates (a calendar date under one, such as "Tenth Moon 16th Day - New Moon", makes it exact), and
- * bullets events. Bullets all in italics become "not witnessed".
+ * bullets events. Bullets all in italics become "not witnessed", and those in a secret block GM only.
  *
  * @param {string} html
  * @param {{calendar?: typeof DEFAULT_CALENDAR, year: number, today?: {moon: number, day: number},
  *   newId?: (index: number) => string}} options `year` is the current year. `today` is found on the
  *   page (the calendar date under "Today") if not given.
- * @returns {{timeline: object, problems: {text: string, reason: "guess"|"unknown"|"mismatch"|"leftover"|"undated"}[]}}
+ * @returns {{timeline: object, problems: {text: string, reason: "guess"|"unknown"|"mismatch"|"leftover"|"undated"|"secret"}[]}}
  *   Everything that needs a person to check it is in `problems`; no text is ever dropped silently.
  */
 export function importTimeline(html, { calendar = DEFAULT_CALENDAR, year, today, newId = (i) => `event-${i + 1}` }) {
   const parts = [...blocks(html)].filter((part) => plainText(part.html) || /<img\b/i.test(part.html));
-  if (!today) {
-    const at = parts.findIndex((part) => part.type === "heading" && /^today$/i.test(plainText(part.html)));
-    today = at >= 0 && parts[at + 1] ? parseDateName(plainText(parts[at + 1].html)) : null;
-    if (!today) throw new Error("No calendar date under a \"Today\" heading");
-  }
-  const timeline = { calendar, today: { year, moon: today.moon, day: today.day }, intro: "", eras: [], notes: {}, events: [] };
+  today ??= findToday(html);
+  if (!today) throw new Error("No calendar date under a \"Today\" heading");
+  const timeline = { calendar, today: { year, moon: today.moon, day: today.day }, intro: "", eras: [], notes: [], events: [] };
   const now = dayNumber(timeline.today, calendar);
   const problems = [];
+  if (!parts.some((part) => part.type !== "other")) return { timeline: { ...timeline, intro: html.trim() }, problems };
   const top = Math.min(...parts.filter((part) => part.type === "heading").map((part) => part.level));
   const hasEras = parts.some((part) => part.type === "heading" && part.level > top && !parseDateName(plainText(part.html)));
 
@@ -277,9 +387,12 @@ export function importTimeline(html, { calendar = DEFAULT_CALENDAR, year, today,
         if (day - now > (calendar.daysPerMoon * calendar.moonsPerYear) / 2) day -= calendar.daysPerMoon * calendar.moonsPerYear;
         if (when && !when.dated && when.day !== day) problems.push({ text: `${when.text} / ${text}`, reason: "mismatch" });
         when = { day, unit: "day", words: "", text, dated: true };
-        if (exact.note) timeline.notes[day] = exact.note;
+        // Notes and era titles are shown to everyone, so a secret one isn't carried over.
+        if (exact.note && part.secret) problems.push({ text, reason: "secret" });
+        else if (exact.note) timeline.notes.push({ day, text: exact.note });
       } else if (hasEras && part.level === top) {
-        era = text;
+        era = part.secret ? null : text;
+        if (part.secret) problems.push({ text, reason: "secret" });
         when = null;
       } else {
         const parsed = parseWhen(text, now, calendar);
@@ -293,12 +406,12 @@ export function importTimeline(html, { calendar = DEFAULT_CALENDAR, year, today,
     } else if (part.type === "item") {
       if (!when) {
         problems.push({ text, reason: "undated" });
-        when = { day: timeline.events.at(-1)?.day ?? now, unit: "year", words: era ?? "Undated", text: "" };
+        when = { day: timeline.events.at(-1)?.day ?? now, unit: "year", words: era ?? "Undated", text: "" }; // under an era, but no date
         startEra();
       }
       const { day, unit, words } = when;
-      timeline.events.push({ id: newId(timeline.events.length), day, unit, words, ...eventText(part.html), tags: [], gmOnly: false });
-    } else if (!timeline.events.length && !when && !era) {
+      timeline.events.push({ id: newId(timeline.events.length), day, unit, words, ...eventText(part.html), tags: [], gmOnly: part.secret });
+    } else if (!timeline.events.length && !when && !era && !part.secret) {
       timeline.intro += part.html.trim();
     } else {
       problems.push({ text, reason: "leftover" });
