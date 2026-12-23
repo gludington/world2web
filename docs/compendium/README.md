@@ -29,7 +29,7 @@ where the pages are edited and published; these files are the source you paste i
 4. Retake any screenshots whose UI has changed (they live in `assets/`, referenced as
    `modules/world2web/assets/<file>`).
 5. In the journal's Publishing Settings: **Author name override** "World2Web", **Post order**
-   Manual, **Homepage** Replace Recent Posts.
+   Manual. In Configure Settings → **Arrange Home Page**: **Feature a Journal**, and choose it.
 6. Publish the pages, **Publish to Web**, and check the docs site.
 7. Unlock the compendium, export the journal into it (overwriting the existing entry, keeping
    IDs), lock it again, and check that a link between pages works there.
@@ -43,5 +43,4 @@ Not yet tried in a live Foundry session:
 - Setup Wizard, step 3: a misspelled repo name or bad token gives a specific message and keeps
   the form filled in; correct values save; Cancel leaves saved settings alone.
 - Publishing Settings and Post Settings: Cancel changes nothing.
-- Homepage dropdown: choosing it for one journal clears it from any other; players don't see it.
 - A page link dragged between pages of one journal comes out as a full link on the site.

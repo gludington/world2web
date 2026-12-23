@@ -154,10 +154,10 @@ export function publishableHomeLayout(value, resolveImage = (src) => src) {
 
 /**
  * The standard home page as a layout: where the editor starts. Matches what the site shows when
- * there's no layout (defaultHomeLayout in packages/site/src/lib/home-layout.ts).
+ * there's no layout (standardHomeLayout in packages/site/src/lib/home-layout.ts).
  *
- * @param {{uuid: string, mode: "above"|"replace"}|null} [featured] The journal whose Publishing
- *   Settings put it on the home page, if any.
+ * @param {{uuid: string, mode: "above"|"replace"}|null} [featured] A journal to put on it, as the
+ *   Homepage choice in Publishing Settings did before 0.26.0 (see main.js's migrateHomepageChoice()).
  * @returns {{template: string, regions: Record<string, object[]>}}
  */
 export function standardHomeLayout(featured = null) {
@@ -168,6 +168,21 @@ export function standardHomeLayout(featured = null) {
     template: DEFAULT_TEMPLATE,
     regions: { main, side: [{ type: "browse" }, { type: "authors" }, { type: "tags" }] },
   });
+}
+
+/**
+ * Puts one journal first: a Journal block takes the place of the main column's Recent Posts, or
+ * goes at the top of the column if there isn't one. Mutates `layout`.
+ *
+ * @param {object} layout
+ * @returns {object} The new block, still needing its journal.
+ */
+export function featureJournal(layout) {
+  const { main } = layout.regions;
+  const recent = main.findIndex((block) => block.type === "recent");
+  const block = { type: "journal", ...HOME_BLOCKS.journal.fields };
+  main.splice(Math.max(recent, 0), recent === -1 ? 0 : 1, block);
+  return block;
 }
 
 /**

@@ -50,27 +50,26 @@ For **each** of Cloudflare, Netlify and Vercel:
 
 ## 4. Features
 
-- [ ] **Homepage → Replace Recent Posts** on the journal: the homepage lists its pages in order,
-      no Recent Posts. **Show above Recent Posts**: both. Setting it on a second journal clears
-      it from the first.
+- [ ] **Arrange Home Page → Feature a Journal**, choose the journal, save, publish: the homepage
+      lists its pages in order, no Recent Posts.
 - [ ] **Homepage Links** (Edit Links): add two, one with a bad address (refused with a message).
       They appear as a footer on the homepage after publishing.
 - [ ] **Home Page** (Arrange Home Page): drag blocks between columns and from the palette, pick an
       image with the file browser, save, publish: the site matches. An unfilled Journal block is
-      refused with a message. The journal's Homepage dropdown is disabled. **Back to Standard**,
+      refused with a message. **Back to Standard**,
       save, publish: the usual page returns.
 - [ ] A page link dragged between two pages of the journal becomes a working link on the site.
 - [ ] A **secret** block in a page stays off the site; after **revealing** it, it's published.
 - [ ] **Unpublish** a page and publish: its file is **removed** from the repo, in the publish
       commit.
-- [ ] **Delete** a published page in Foundry and publish: its file is removed too.
+- [ ] **Delete** a published page in Foundry and publish: its file is removed too. The same for a whole
+      journal with several published pages: **all** their files are removed.
 - [ ] **Cancel** in Publishing Settings and Post Settings changes nothing.
 - [ ] **Players** (Allow Player Self-Publish on, a player who owns a journal):
   - [ ] The player's Publish to Web works with **no GM online**, and only covers their own
         journal (one commit).
   - [ ] The GM's next Publish to Web after that runs cleanly (it catches up on the player's
         bookkeeping).
-  - [ ] Players don't see the Homepage field.
 - [ ] After updating the module to a newer version, the next publish moves the site's
       `@world2web/site` version to match ("your site is being updated…").
 

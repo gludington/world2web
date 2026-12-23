@@ -41,7 +41,7 @@
  * end-to-end.
  */
 
-import { publishableHomeLayout } from "./home-layout.js";
+import { cleanHomeLayout, publishableHomeLayout } from "./home-layout.js";
 import { extractBiography } from "./biography.js";
 import { stripUnrevealedSecrets } from "./secrets.js";
 
@@ -89,8 +89,8 @@ const NS = "world2web";
  * @property {string|null} root
  * @property {string[]} tags Never `null`/`undefined`; `[]` if none are set.
  * @property {"newest"|"oldest"|"manual"} postOrder
- * @property {"none"|"above"|"replace"} homepage Whether this journal is featured on its world's
- *   homepage -- see {@link resolveHomepage}.
+ * @property {"none"|"above"|"replace"} homepage For older sites: whether this journal is featured on its
+ *   world's homepage -- see {@link resolveHomepage}.
  * @property {number} postCount `posts.length`, provided directly so consumers don't need to
  *   compute it themselves.
  * @property {Post[]} posts Sorted chronologically by `publishedAt` ascending. `[]` if the journal
@@ -476,22 +476,34 @@ function resolvePostFrontImage(page) {
 
 const POST_ORDERS = new Set(["newest", "oldest", "manual"]);
 
-/** Valid non-default `homepage` modes -- see {@link resolveHomepage}. */
 const HOMEPAGE_MODES = new Set(["above", "replace"]);
 
 /**
- * Whether this journal is featured on its world's homepage on the site: `"above"` lists its posts
- * (in its own post order) above Recent Posts, `"replace"` lists them instead of Recent Posts, and
- * `"none"` (the default) leaves the homepage alone. The Publishing Settings dialog keeps at most
- * one journal per world set to a non-`"none"` value.
+ * The "Homepage" choice journals had in Publishing Settings before 0.26.0. Only read to carry it
+ * over into the home page layout (main.js's migrateHomepageChoice()).
  *
  * @param {JournalEntry} entry
- * @returns {"none"|"above"|"replace"} Never `null`/`undefined`; `"none"` for any unset or
- *   unrecognized value.
+ * @returns {"none"|"above"|"replace"}
  */
-export function resolveHomepage(entry) {
+export function featuredOnHomepage(entry) {
   const mode = entry.flags?.[NS]?.homepage;
   return HOMEPAGE_MODES.has(mode) ? mode : "none";
+}
+
+/**
+ * Each post still carries `homepage`, for sites too old to read the home page layout (before
+ * 0.25.0): the nearest they can show to the layout's first Journal block is that journal above
+ * Recent Posts, or instead of it. Newer sites go by the layout and ignore this.
+ *
+ * @param {JournalEntry} entry
+ * @param {object|null} layout From {@link cleanHomeLayout}.
+ * @returns {"none"|"above"|"replace"} Never `null`/`undefined`.
+ */
+function resolveHomepage(entry, layout) {
+  if (!layout) return featuredOnHomepage(entry); // not carried over yet
+  const blocks = Object.values(layout.regions).flat();
+  if (blocks.find((block) => block.type === "journal")?.journal !== entry.uuid) return "none";
+  return blocks.some((block) => block.type === "recent") ? "above" : "replace";
 }
 
 /**
@@ -573,7 +585,7 @@ function collectJournal(entry) {
     root: resolveRoot(entry),
     tags: journalTags,
     postOrder: resolvePostOrder(entry),
-    homepage: resolveHomepage(entry),
+    homepage: resolveHomepage(entry, cleanHomeLayout(game.settings.get(NS, "homeLayout"))),
     postCount: posts.length,
     posts,
   };

@@ -60,10 +60,11 @@ export function planSitePin(packageJsonText, { siteVersion, astroVersion = SITE_
 }
 
 /**
- * Whether `version` of the site package is actually on npm. Checked before pinning, so a module
- * version that has no matching site release yet (a development build, or a release whose npm
- * publish failed) never points a live site at a version its host can't install -- which would
- * fail every build until fixed.
+ * Whether `version` of the site package can be installed from npm. Checked before pinning, so a
+ * module version with no matching site release (a development build, or a release whose npm publish
+ * failed) never points a live site at a version its host can't install -- which would fail every
+ * build until fixed. The package file is checked as well as the listing: for some minutes after a
+ * release npm lists a version whose file still gives a 404.
  *
  * @param {string} version
  * @param {typeof fetch} [fetchImpl]
@@ -71,8 +72,13 @@ export function planSitePin(packageJsonText, { siteVersion, astroVersion = SITE_
  */
 export async function isSiteVersionPublished(version, fetchImpl = globalThis.fetch) {
   try {
-    const res = await fetchImpl(`https://registry.npmjs.org/${SITE_PACKAGE}/${encodeURIComponent(version)}`);
-    return res.status === 200;
+    const base = `https://registry.npmjs.org/${SITE_PACKAGE}`;
+    const file = `${SITE_PACKAGE.split("/")[1]}-${version}.tgz`;
+    const responses = await Promise.all([
+      fetchImpl(`${base}/${encodeURIComponent(version)}`, { cache: "no-store" }),
+      fetchImpl(`${base}/-/${encodeURIComponent(file)}`, { method: "HEAD", cache: "no-store" }),
+    ]);
+    return responses.every((res) => res.status === 200);
   } catch {
     return false;
   }

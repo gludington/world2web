@@ -17,8 +17,8 @@ const posts = (await getPublishedPosts())
   .filter((post) => post.data.world === world)
   .sort((a, b) => b.data.publishedAt - a.data.publishedAt);
 
-// The journal featured in its Publishing Settings, for the standard page. The
-// module keeps this to one journal per world; if stale content ever leaves
+// The journal featured in its Publishing Settings, for the standard page: how
+// modules before 0.26.0 did it, now a layout. One journal per world; if stale content ever leaves
 // two, the most recently updated one wins, so the choice is deterministic.
 const featured = posts
   .filter((post) => post.data.homepage !== "none")

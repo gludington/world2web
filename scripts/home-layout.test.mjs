@@ -9,6 +9,7 @@ import {
   blockProblem,
   cleanHomeLayout,
   isSafeHref,
+  featureJournal,
   moveBlock,
   publishableHomeLayout,
   regionsOf,
@@ -82,7 +83,23 @@ test("publishableHomeLayout: leaves out unusable blocks; nothing left means the 
   assert.equal(publishableHomeLayout({ template: "single", regions: { main: [{ type: "journal" }] } }), null);
 });
 
-test("standardHomeLayout follows the journal featured in Publishing Settings", () => {
+test("featureJournal: takes Recent Posts' place in the main column, or goes first", () => {
+  const types = (layout) => layout.regions.main.map((block) => block.type);
+  const standard = standardHomeLayout();
+  const block = featureJournal(standard);
+  assert.deepEqual(types(standard), ["journal"]);
+  assert.equal(standard.regions.main[0], block);
+  assert.equal(blockProblem(block), "incomplete"); // the GM still has to choose which
+
+  const own = cleanHomeLayout({ template: "single", regions: { main: [{ type: "text" }, { type: "recent" }, { type: "tags" }] } });
+  featureJournal(own);
+  assert.deepEqual(types(own), ["text", "journal", "tags"]);
+  const without = cleanHomeLayout({ template: "single", regions: { main: [{ type: "tags" }] } });
+  featureJournal(without);
+  assert.deepEqual(types(without), ["journal", "tags"]);
+});
+
+test("standardHomeLayout can put a journal above Recent Posts, or in its place", () => {
   assert.deepEqual(types(standardHomeLayout().regions.main), ["recent"]);
   const above = standardHomeLayout({ uuid: "JournalEntry.a", mode: "above" }).regions.main;
   assert.deepEqual(types(above), ["journal", "recent"]);

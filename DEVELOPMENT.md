@@ -316,8 +316,11 @@ which is per world, so it's published in `content/worlds/<world>/world-config.js
 - Journals and pages are stored by UUID, so renaming one doesn't break the layout. A block whose
   journal or page is no longer published shows nothing.
 - Image blocks go through `assets.js` like every other image.
-- A custom layout overrides the per-journal **Homepage** choice in Publishing Settings, which is
-  disabled while one is in use.
+- Before 0.26.0 a journal was featured with a **Homepage** choice in its Publishing Settings
+  (`flags.world2web.homepage`). `migrateHomepageChoice()` in main.js turns that into a layout when a
+  GM loads the world. Posts still carry `homepage` in their frontmatter, now worked out from the
+  layout, for sites older than 0.25.0; and the site still honours it when there's no layout, for
+  modules older than 0.26.0.
 
 ## Output shape
 
