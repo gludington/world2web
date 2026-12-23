@@ -1,14 +1,14 @@
-2026/12/23-13:28:34.224580 7d32953f96c0 Recovering log #125
-2026/12/23-13:28:34.237103 7d32953f96c0 Delete type=0 #125
-2026/12/23-13:28:34.237118 7d32953f96c0 Delete type=3 #124
-2026/12/23-13:28:34.241836 7d2fdf3ff6c0 Level-0 table #129: started
-2026/12/23-13:28:34.246060 7d2fdf3ff6c0 Level-0 table #129: 2978 bytes OK
-2026/12/23-13:28:34.251864 7d2fdf3ff6c0 Delete type=0 #127
-2026/12/23-13:28:34.252007 7d2fdf3ff6c0 Manual compaction at level-0 from '!' @ 72057594037927935 : 1 .. '~' @ 0 : 0; will stop at '!journal.pages!Ib9exffFjyfSXvDx.tL7mQw2xVb9KdRzE' @ 62 : 1
-2026/12/23-13:28:34.252010 7d2fdf3ff6c0 Compacting 1@0 + 1@1 files
-2026/12/23-13:28:34.255812 7d2fdf3ff6c0 Generated table #130@0: 9 keys, 16481 bytes
-2026/12/23-13:28:34.255821 7d2fdf3ff6c0 Compacted 1@0 + 1@1 files => 16481 bytes
-2026/12/23-13:28:34.260598 7d2fdf3ff6c0 compacted to: files[ 0 1 0 0 0 0 0 ]
-2026/12/23-13:28:34.260638 7d2fdf3ff6c0 Delete type=2 #121
-2026/12/23-13:28:34.260667 7d2fdf3ff6c0 Delete type=2 #129
-2026/12/23-13:28:34.260722 7d2fdf3ff6c0 Manual compaction at level-0 from '!journal.pages!Ib9exffFjyfSXvDx.tL7mQw2xVb9KdRzE' @ 62 : 1 .. '~' @ 0 : 0; will stop at (end)
+2026/12/23-14:13:16.589504 7c0b4c9f86c0 Recovering log #134
+2026/12/23-14:13:16.601505 7c0b4c9f86c0 Delete type=0 #134
+2026/12/23-14:13:16.601519 7c0b4c9f86c0 Delete type=3 #133
+2026/12/23-14:13:16.605763 7c08973ff6c0 Level-0 table #138: started
+2026/12/23-14:13:16.609950 7c08973ff6c0 Level-0 table #138: 3866 bytes OK
+2026/12/23-14:13:16.615030 7c08973ff6c0 Delete type=0 #136
+2026/12/23-14:13:16.615235 7c08973ff6c0 Manual compaction at level-0 from '!' @ 72057594037927935 : 1 .. '~' @ 0 : 0; will stop at '!journal.pages!Ib9exffFjyfSXvDx.tL7mQw2xVb9KdRzE' @ 63 : 1
+2026/12/23-14:13:16.615239 7c08973ff6c0 Compacting 1@0 + 1@1 files
+2026/12/23-14:13:16.618702 7c08973ff6c0 Generated table #139@0: 9 keys, 16501 bytes
+2026/12/23-14:13:16.618711 7c08973ff6c0 Compacted 1@0 + 1@1 files => 16501 bytes
+2026/12/23-14:13:16.623113 7c08973ff6c0 compacted to: files[ 0 1 0 0 0 0 0 ]
+2026/12/23-14:13:16.623157 7c08973ff6c0 Delete type=2 #138
+2026/12/23-14:13:16.623191 7c08973ff6c0 Delete type=2 #130
+2026/12/23-14:13:16.623255 7c08973ff6c0 Manual compaction at level-0 from '!journal.pages!Ib9exffFjyfSXvDx.tL7mQw2xVb9KdRzE' @ 63 : 1 .. '~' @ 0 : 0; will stop at (end)
