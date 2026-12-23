@@ -275,6 +275,25 @@
   font-size: var(--font-size-12, 0.75rem);
 }
 
+.w2w-timeline-today {
+  align-self: center;
+  margin-left: auto;
+}
+
+.w2w-timeline [data-w2w-day] {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.w2w-timeline [data-w2w-day] .w2w-timeline-actions {
+  margin-left: 0;
+}
+
+.w2w-timeline-until {
+  flex: 1 0 100%;
+}
+
 .w2w-timeline-tags {
   display: flex;
   flex-wrap: wrap;
@@ -291,6 +310,7 @@
 }
 
 .w2w-timeline li:hover .w2w-timeline-actions,
+.w2w-timeline [data-w2w-day]:hover .w2w-timeline-actions,
 .w2w-timeline-actions:focus-within {
   opacity: 1;
 }

@@ -95,6 +95,7 @@ export function resolveTimeline({ calendar = DEFAULT_CALENDAR, today, intro = ""
         day,
         label: words || relativeName({ day, unit }, now, calendar),
         date: unit === "day" && !words ? dateName(day, calendar) : "",
+        ...(unit === "day" && !words && { exactDay: day }),
         note: unit === "day" && !words ? (noteOn.get(day) ?? "") : "",
         events: [],
       });
@@ -116,7 +117,11 @@ export function resolveTimeline({ calendar = DEFAULT_CALENDAR, today, intro = ""
   const sections = [{ title: "", dates: [] }, ...starts.map(({ title }) => ({ title, dates: [] }))];
   for (const { day, ...date } of dates) {
     const era = starts.findLastIndex((start) => start.day <= day);
-    sections[era + 1].dates.push(date);
+    // Rough dates can be worded alike without being the same day ("10 Years
+    // Ago" twice over): those read as one.
+    const last = sections[era + 1].dates.at(-1);
+    if (last && last.label === date.label && last.date === date.date) last.events.push(...date.events);
+    else sections[era + 1].dates.push(date);
   }
   return { intro, eras: sections.filter((section) => section.dates.length) };
 }
@@ -152,9 +157,9 @@ export function timelineToHtml({ intro, eras }) {
       return run[0].gmOnly ? secret(run[0].id, list) : list;
     });
   };
-  const date = ({ label, date: name, note, events }) => {
+  const date = ({ label, date: name, exactDay, note, events }) => {
     const heading = `<h2>${escapeHtml(label)}</h2>` +
-      (name ? `<h4>${escapeHtml([name, note].filter(Boolean).join(" - "))}</h4>` : "");
+      (name ? `<h4 data-w2w-day="${exactDay}">${escapeHtml([name, note].filter(Boolean).join(" - "))}</h4>` : "");
     if (!note && events.length && events.every((event) => event.gmOnly)) {
       return secret(events[0].id, heading + `<ul>${events.map(item).join("")}</ul>`);
     }
@@ -199,6 +204,12 @@ export function moveEvent(timeline, id, step) {
   const event = timeline.events.find((e) => e.id === id);
   const swap = new Map([[event, other], [other, event]]);
   return { ...timeline, events: timeline.events.map((e) => swap.get(e) ?? e) };
+}
+
+/** Sets the note shown beside a day's date, or removes it if `text` is empty. */
+export function putNote(timeline, day, text) {
+  const notes = timeline.notes.filter((note) => note.day !== day);
+  return { ...timeline, notes: text ? [...notes, { day, text }].sort((a, b) => a.day - b.day) : notes };
 }
 
 /** Changes the length of moons or years, keeping every date's year, moon and day where they fit. */

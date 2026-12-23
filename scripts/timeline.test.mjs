@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   DEFAULT_CALENDAR, calendarDate, dateName, dayNumber, importTimeline, parseDateName, parseWhen,
-  relativeName, resolveTimeline, timelineToHtml, changeCalendar, eventBeside, moveEvent, putEvent, removeEvent, timelineTags,
+  relativeName, resolveTimeline, timelineToHtml, changeCalendar, eventBeside, moveEvent, putEvent, removeEvent, timelineTags, putNote,
 } from "./timeline.js";
 
 const today = { year: 735, moon: 11, day: 8 };
@@ -158,4 +158,23 @@ test("changing the calendar keeps each date's year, moon and day", () => {
   timeline.events.forEach((event, i) => {
     assert.deepEqual(calendarDate(changed.events[i].day, calendar), calendarDate(event.day, timeline.calendar));
   });
+});
+
+test("rough dates worded alike share a heading, unless a section starts between them", () => {
+  const year = (n, moon) => dayNumber({ year: n, moon, day: 1 });
+  const events = [
+    { id: "a", day: year(725, 11), unit: "year", html: "" }, { id: "b", day: year(725, 9), unit: "year", html: "" },
+    { id: "c", day: year(340, 1), unit: "year", words: "340s", html: "" }, { id: "d", day: year(345, 1), unit: "year", words: "340s", html: "" },
+  ];
+  const outline = (view) => view.eras.flatMap((era) => era.dates.map((date) => `${date.label}:${date.events.map((e) => e.id).join("")}`));
+  assert.deepEqual(outline(resolveTimeline({ today, events })), ["340s:cd", "10 Years Ago:ba"]);
+  const eras = [{ title: "Later", day: year(725, 10) }];
+  assert.deepEqual(outline(resolveTimeline({ today, events, eras })), ["340s:cd", "10 Years Ago:b", "10 Years Ago:a"]);
+});
+
+test("a day's note can be set, changed and removed", () => {
+  const timeline = { notes: [{ day: 5, text: "Full Moon" }] };
+  assert.deepEqual(putNote(timeline, 2, "Feast").notes, [{ day: 2, text: "Feast" }, { day: 5, text: "Full Moon" }]);
+  assert.deepEqual(putNote(timeline, 5, "New Moon").notes, [{ day: 5, text: "New Moon" }]);
+  assert.deepEqual(putNote(timeline, 5, "").notes, []);
 });

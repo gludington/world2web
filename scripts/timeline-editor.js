@@ -17,6 +17,7 @@ import {
   moveEvent,
   plainText,
   putEvent,
+  putNote,
   relativeName,
   removeEvent,
   resolveTimeline,
@@ -122,7 +123,8 @@ function toolbar(page, timeline) {
   const today = dateName(dayNumber(timeline.today, timeline.calendar), timeline.calendar);
   bar.innerHTML = `
     <button type="button" data-act="add">${icon("fa-plus")} ${t("Add")}</button>
-    <button type="button" data-act="settings">${icon("fa-calendar-day")} ${t("TodayIs", { date: esc(today) })}</button>
+    <button type="button" data-act="settings">${icon("fa-gear")} ${t("Settings")}</button>
+    <span class="w2w-timeline-today">${t("TodayIs", { date: esc(today) })}</span>
     <button type="button" data-act="next-day">${icon("fa-forward-step")} ${t("NextDay")}</button>`;
   bar.addEventListener("click", (event) => {
     const act = event.target.closest("[data-act]")?.dataset.act;
@@ -153,12 +155,19 @@ function decorateView(root, page, timeline) {
     content.querySelector('[data-act="restore"]').addEventListener("click", () => changeTimeline(page, (same) => same));
   }
 
+  const button = (act, name, label, off = false) =>
+    `<button type="button" class="icon fa-solid ${name}" data-act="${act}" aria-label="${label}" data-tooltip="${label}" ${off ? "disabled" : ""}></button>`;
+
+  for (const heading of content.querySelectorAll("[data-w2w-day]")) {
+    const day = Number(heading.dataset.w2wDay);
+    heading.insertAdjacentHTML("beforeend", `<span class="w2w-timeline-actions">${button("note", "fa-pen", t("EditNote"))}</span>`);
+    heading.querySelector('[data-act="note"]').addEventListener("click", () => openNoteDialog(page, day));
+  }
+
   for (const li of content.querySelectorAll("[data-w2w-event]")) {
     const id = li.dataset.w2wEvent;
     const event = timeline.events.find((e) => e.id === id);
     if (!event) continue;
-    const button = (act, name, label, off = false) =>
-      `<button type="button" class="icon fa-solid ${name}" data-act="${act}" aria-label="${label}" data-tooltip="${label}" ${off ? "disabled" : ""}></button>`;
     li.insertAdjacentHTML("beforeend", `
       <div class="w2w-timeline-event">
         <span class="w2w-timeline-tags">${event.tags.map((tag) => `<span>${esc(tag)}</span>`).join("")}</span>
@@ -346,6 +355,21 @@ async function openEventDialog(page, existing = null) {
   }
 }
 
+/** The note beside one day's date. */
+async function openNoteDialog(page, day) {
+  const { notes, calendar } = getTimeline(page);
+  const result = await ask({
+    id: "world2web-timeline-note",
+    title: dateName(day, calendar),
+    width: 420,
+    content: `
+      <label>${t("Note")}<input type="text" name="note" value="${esc(notes.find((note) => note.day === day)?.text ?? "")}" placeholder="${t("NoteExample")}" autofocus></label>
+      <p class="hint">${t("NoteHint")}</p>`,
+    read: (form) => ({ text: form.elements.note.value.trim() }),
+  });
+  if (isAnswer(result)) await changeTimeline(page, (current) => putNote(current, day, result.text));
+}
+
 function readCalendar(form) {
   return { daysPerMoon: Number(form.elements.daysPerMoon.value), moonsPerYear: Number(form.elements.moonsPerYear.value) };
 }
@@ -377,6 +401,7 @@ async function openSettingsDialog(page) {
       <input type="text" name="text" value="${esc(text)}" aria-label="${t("Name")}">
       ${dateFields(date)}
       <button type="button" class="icon fa-solid fa-trash" data-act="remove" aria-label="${t("Remove")}"></button>
+      <span class="hint w2w-timeline-until"></span>
     </div>`;
   const list = (name, rows) => `
     <fieldset data-list="${name}"><legend>${t(`List.${name}`)}</legend><p class="hint">${t(`ListHint.${name}`)}</p>
@@ -401,13 +426,33 @@ async function openSettingsDialog(page) {
         <fieldset><legend>${t("Calendar")}</legend>${calendarFields(draft.calendar)}</fieldset>`,
       wire: (root) => {
         addTextEditor(root, draft.intro, page, 150);
-        root.querySelector("form").addEventListener("click", (event) => {
+        const form = root.querySelector("form");
+        const showEnds = () => {
+          const calendar = readCalendar(form);
+          const rows = [...form.querySelectorAll('[data-list="eras"] .w2w-timeline-row')].map((el) => ({ el, date: readDate(el) }));
+          const starts = isCalendar(calendar) ? rows.filter(({ date }) => isDate(date, calendar)) : [];
+          for (const start of starts) start.day = dayNumber(start.date, calendar);
+          starts.sort((a, b) => a.day - b.day);
+          for (const { el } of rows) {
+            const at = starts.findIndex((start) => start.el === el);
+            const next = starts[at + 1]?.day;
+            el.querySelector(".w2w-timeline-until").textContent =
+              at < 0 ? ""
+              : next === undefined ? t("NoEnd")
+              : next === starts[at].day ? t("SameStart")
+              : t("Until", { date: dateName(next - 1, calendar), year: calendarDate(next - 1, calendar).year });
+          }
+        };
+        form.addEventListener("input", showEnds);
+        showEnds();
+        form.addEventListener("click", (event) => {
           const act = event.target.closest("[data-act]");
           if (act?.dataset.act === "remove") act.closest(".w2w-timeline-row").remove();
           if (act?.dataset.act === "add-row") {
             act.previousElementSibling.insertAdjacentHTML("beforeend", row());
             act.previousElementSibling.lastElementChild.querySelector("input").focus();
           }
+          if (act) showEnds();
         });
       },
       read: (form) => ({
@@ -433,7 +478,7 @@ async function openSettingsDialog(page) {
         ...changeCalendar(current, calendar),
         today,
         intro: plainText(intro) || /<img\b/i.test(intro) ? intro : "",
-        eras: days(draft.eras, "title"),
+        eras: days(draft.eras, "title").sort((a, b) => a.day - b.day),
         notes: [...notes].map(([day, text]) => ({ day, text })),
       }));
     }
