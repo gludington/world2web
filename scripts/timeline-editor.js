@@ -78,6 +78,8 @@ export function registerTimelines(helpers) {
     );
   });
 
+  addToNewPageTypes();
+
   // The same, from the page's own editor window.
   Hooks.on("renderJournalEntryPageProseMirrorSheet", (app) => {
     const header = app.element?.querySelector?.(".window-header");
@@ -89,6 +91,50 @@ export function registerTimelines(helpers) {
     button.setAttribute("aria-label", t("Make"));
     button.addEventListener("click", () => openMakeTimelineDialog(app.document));
     header.querySelector('[data-action="close"]')?.before(button);
+  });
+}
+
+/**
+ * Adds "Timeline" to the types in Foundry's Add Page window. It isn't a page type of its own (a page
+ * of one can't be opened without this module), so choosing it takes over from Foundry: ask for the
+ * date, then make a text page that's a timeline. If Foundry's window ever changes too much for this,
+ * the choice is just missing.
+ */
+function addToNewPageTypes() {
+  // The window doesn't say which journal it's for, so note whose button opened it.
+  let clickedIn = null;
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest?.('[data-action="createPage"]');
+    if (button) clickedIn = foundry.applications.instances.get(button.closest(".application")?.id)?.document ?? null;
+  }, true);
+
+  Hooks.on("renderDialogV2", (app, rendered) => {
+    const root = rendered instanceof HTMLElement ? rendered : rendered?.[0];
+    const select = root?.querySelector('select[name="type"]');
+    const name = root?.querySelector('input[name="name"]');
+    // Only journal pages can be PDFs.
+    if (!name || !select?.querySelector('option[value="text"]') || !select.querySelector('option[value="pdf"]')) return;
+    if (select.querySelector("[data-w2w-timeline]")) return;
+    const journal = clickedIn;
+    clickedIn = null;
+    if (journal?.documentName !== "JournalEntry" || !journal.isOwner || journal.pack) return;
+
+    const option = new Option(t("PageType"), "text");
+    option.dataset.w2wTimeline = "";
+    const next = [...select.options].find((other) => other.text.localeCompare(option.text, game.i18n.lang) > 0);
+    select.add(option, next ?? null);
+    const isChosen = () => select.selectedOptions[0] === option;
+    root.addEventListener("change", () => { // on the window, so after Foundry's own
+      if (isChosen()) name.placeholder = t("NewName");
+    });
+    root.addEventListener("submit", (event) => {
+      if (!isChosen()) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const category = root.querySelector('[name="category"]')?.value;
+      app.close();
+      openNewTimelineDialog(journal, { name: name.value.trim() || t("NewName"), ...(category && { category }) });
+    }, true);
   });
 }
 
@@ -616,6 +662,25 @@ async function openSettingsDialog(page) {
   }
 }
 
+/** Asks for today's date, then adds an empty timeline to the end of a journal. */
+async function openNewTimelineDialog(journal, data) {
+  const answer = await askForDate(t("MakeNew"), { name: data.name, calendar: DEFAULT_CALENDAR, today: { year: "", moon: "", day: "" } });
+  if (!answer) return;
+  const { name, calendar, today } = answer;
+  const last = Math.max(0, ...[...journal.pages].map((page) => page.sort));
+  await createTimelinePage(journal, { ...data, name, sort: last + CONST.SORT_INTEGER_DENSITY }, emptyTimeline({ calendar, today }));
+}
+
+async function createTimelinePage(journal, data, timeline) {
+  const [made] = await journal.createEmbeddedDocuments("JournalEntryPage", [{
+    ...data,
+    type: "text",
+    text: { content: pageHtml(timeline), format: CONST.JOURNAL_ENTRY_PAGE_FORMATS.HTML },
+    flags: { core: { sheetClass: SHEET_ID }, [MODULE_ID]: { timeline } },
+  }]);
+  journal.sheet.render(true, { pageId: made.id });
+}
+
 /**
  * Makes a timeline from a text page: beside it, leaving the original as it is, or in the page
  * itself if there's nothing on it yet.
@@ -623,36 +688,13 @@ async function openSettingsDialog(page) {
 async function openMakeTimelineDialog(page) {
   const source = page.text?.content ?? "";
   const isEmpty = !plainText(source);
-  let draft = { name: isEmpty ? page.name : t("NewName"), calendar: DEFAULT_CALENDAR, today: { year: "", ...findToday(source) } };
-  let error = "";
+  const answer = await askForDate(
+    isEmpty ? t("MakeEmpty") : t("MakeFrom", { name: esc(page.name) }),
+    { name: isEmpty ? null : t("NewName"), calendar: DEFAULT_CALENDAR, today: { year: "", ...findToday(source) } },
+  );
+  if (!answer) return;
 
-  for (;;) {
-    const result = await ask({
-      id: "world2web-timeline-make",
-      title: t("Make"),
-      save: "WORLD2WEB.Timeline.MakeButton",
-      content: `
-        ${errorHtml(error)}
-        <p>${isEmpty ? t("MakeEmpty") : t("MakeFrom", { name: esc(page.name) })}</p>
-        ${isEmpty ? "" : `<label>${t("Name")}<input type="text" name="name" value="${esc(draft.name)}"></label>`}
-        <fieldset><legend>${t("Today")}</legend>${dateFields(draft.today)}<p class="hint">${t("TodayHint")}</p></fieldset>
-        <fieldset><legend>${t("Calendar")}</legend>${calendarFields(draft.calendar)}</fieldset>`,
-      read: (form) => ({
-        name: form.elements.name?.value.trim() || draft.name,
-        today: readDate(form),
-        calendar: readCalendar(form),
-      }),
-    });
-    if (!isAnswer(result)) return;
-
-    draft = result;
-    const { today, calendar } = draft;
-    if (!isCalendar(calendar)) error = t("Problem.Calendar");
-    else if (!isDate(today, calendar)) error = badDate(calendar);
-    else break;
-  }
-
-  const { name, today, calendar } = draft;
+  const { name, today, calendar } = answer;
   if (isEmpty) {
     await page.update({ ...pageData(emptyTimeline({ calendar, today })), "flags.core.sheetClass": SHEET_ID });
     return;
@@ -660,16 +702,37 @@ async function openMakeTimelineDialog(page) {
   const { timeline, problems } = importTimeline(source, {
     calendar, year: today.year, today, newId: () => foundry.utils.randomID(),
   });
-  const [made] = await page.parent.createEmbeddedDocuments("JournalEntryPage", [{
-    name,
-    type: "text",
-    title: { ...page.title },
-    sort: page.sort + 1,
-    text: { content: pageHtml(timeline), format: CONST.JOURNAL_ENTRY_PAGE_FORMATS.HTML },
-    flags: { core: { sheetClass: SHEET_ID }, [MODULE_ID]: { timeline } },
-  }]);
-  page.parent.sheet.render(true, { pageId: made.id });
+  await createTimelinePage(page.parent, { name, title: { ...page.title }, sort: page.sort + 1 }, timeline);
   await showImportReport(timeline, problems);
+}
+
+/** Asks for a new timeline's date and calendar, and its name unless that's null. Null if cancelled. */
+async function askForDate(intro, draft) {
+  let error = "";
+  for (;;) {
+    const result = await ask({
+      id: "world2web-timeline-make",
+      title: t("Make"),
+      save: "WORLD2WEB.Timeline.MakeButton",
+      content: `
+        ${errorHtml(error)}
+        <p>${intro}</p>
+        ${draft.name === null ? "" : `<label>${t("Name")}<input type="text" name="name" value="${esc(draft.name)}"></label>`}
+        <fieldset><legend>${t("Today")}</legend>${dateFields(draft.today)}<p class="hint">${t("TodayHint")}</p></fieldset>
+        <fieldset><legend>${t("Calendar")}</legend>${calendarFields(draft.calendar)}</fieldset>`,
+      read: (form) => ({
+        name: form.elements.name ? form.elements.name.value.trim() || draft.name : null,
+        today: readDate(form),
+        calendar: readCalendar(form),
+      }),
+    });
+    if (!isAnswer(result)) return null;
+
+    draft = result;
+    if (!isCalendar(draft.calendar)) error = t("Problem.Calendar");
+    else if (!isDate(draft.today, draft.calendar)) error = badDate(draft.calendar);
+    else return draft;
+  }
 }
 
 async function showImportReport(timeline, problems) {

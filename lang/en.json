@@ -278,6 +278,8 @@
     "Timeline": {
       "SheetName": "World2Web Timeline",
       "Make": "Make a Timeline",
+      "PageType": "Timeline",
+      "MakeNew": "Add events to your new timeline in any order and they sort themselves by date.",
       "MakeButton": "Make Timeline",
       "MakeEmpty": "This page is empty, so it will become a new timeline. Add events to it in any order and they sort themselves by date.",
       "MakeFrom": "Makes a new timeline page from <strong>{name}</strong>. The original page stays as it is. The biggest headings become sections, the headings under them become dates, and each bullet becomes an event.",

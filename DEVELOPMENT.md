@@ -502,7 +502,8 @@ still reads normally. The flag is what's published; text changed in another edit
 - `scripts/timeline.js`: pure functions. Day numbers, wording ("3 Days Ago"), sorting, changes, and
   `importTimeline()`, which reads an ordinary page (top headings are sections, the ones below them
   dates, bullets events) and reports whatever needs checking.
-- `scripts/timeline-editor.js`: the sheet and dialogs. "Make a Timeline" is in a page's right-click
+- `scripts/timeline-editor.js`: the sheet and dialogs. "Timeline" is added to the types in
+  Foundry's Add Page window, though it isn't a real page type. "Make a Timeline" is in a page's right-click
   menu in the journal's page list, and in the page editor's title bar.
 - A timeline's "today" and calendar are its own, unconnected to `game.time` or a system's calendar.
   Wording should say "the timeline's date", never "the game's date".

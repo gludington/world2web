@@ -58,7 +58,7 @@ For **each** of Cloudflare, Netlify and Vercel:
       image with the file browser, save, publish: the site matches. An unfilled Journal block is
       refused with a message. **Back to Standard**,
       save, publish: the usual page returns.
-- [ ] **Timeline**: right-click an empty text page → **Make a Timeline**; add events out of order and
+- [ ] **Timeline**: add a page of type **Timeline**; add events out of order and
       they sort; one **GM only**, two with tags; **Next Day** updates "days ago". Publish: the tag
       filter works, the GM-only event isn't there, and the site's tag pages list the tagged events.
 - [ ] A page link dragged between two pages of the journal becomes a working link on the site.
