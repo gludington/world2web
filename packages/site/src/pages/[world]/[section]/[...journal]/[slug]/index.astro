@@ -8,6 +8,7 @@ import { sortPostsForJournal } from "../../../../../lib/sections";
 import { buildContentLinkMap, resolveContentLinks } from "../../../../../lib/relationships";
 import Breadcrumbs from "../../../../../components/Breadcrumbs.astro";
 import PostExtras from "../../../../../components/PostExtras.astro";
+import Timeline from "../../../../../components/Timeline.astro";
 import type { CollectionEntry } from "astro:content";
 
 const siteName = getSiteConfig().siteName;
@@ -126,7 +127,9 @@ const crumbs = rootCrumbs(post.data).concat([
     </header>
 
     <!-- 3. The Protective HTML Prose Engine Container -->
-    <section class="prose" set:html={processedHtml} />
+    {post.data.timeline
+      ? <Timeline timeline={post.data.timeline} world={post.data.world} uuidToTarget={uuidToTarget} />
+      : <section class="prose" set:html={processedHtml} />}
   </article>
 
   <!-- Outside the indexed <article> above -- nav chrome, not unique

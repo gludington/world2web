@@ -1,0 +1,245 @@
+---
+import type { CollectionEntry } from "astro:content";
+import { resolveContentLinks, type ContentLinkTarget } from "../lib/relationships";
+import { slugifyTag } from "../lib/tags";
+
+// A timeline page's body. The Foundry module has already sorted, grouped and
+// worded everything (scripts/timeline.js there); this only shows it, with a
+// filter by tag. The filter is a plain enhancement: without JavaScript the
+// whole timeline shows and the filter doesn't.
+interface Props {
+  timeline: NonNullable<CollectionEntry<"posts">["data"]["timeline"]>;
+  world: string;
+  uuidToTarget: Map<string, ContentLinkTarget>;
+}
+const { timeline, world, uuidToTarget } = Astro.props;
+const resolve = (html: string) => resolveContentLinks(html, world, uuidToTarget);
+
+const tags = new Map<string, { name: string; count: number }>();
+for (const event of timeline.eras.flatMap((era) => era.dates).flatMap((date) => date.events)) {
+  for (const [slug, name] of new Map(event.tags.map((tag) => [slugifyTag(tag), tag]))) {
+    const tag = tags.get(slug) ?? { name, count: 0 };
+    tag.count += 1;
+    tags.set(slug, tag);
+  }
+}
+const sortedTags = [...tags].sort(([, a], [, b]) => a.name.localeCompare(b.name));
+---
+
+<world-timeline class="timeline">
+  {timeline.intro && <div class="prose" set:html={resolve(timeline.intro)} />}
+
+  {sortedTags.length > 0 && (
+    <div class="filter" role="group" aria-label="Show events about" data-filter data-pagefind-ignore hidden>
+      <button type="button" data-tag="" aria-pressed="true">All</button>
+      {sortedTags.map(([slug, { name, count }]) => (
+        <button type="button" data-tag={slug} aria-pressed="false">{name} <span class="count">{count}</span></button>
+      ))}
+    </div>
+  )}
+
+  {timeline.eras.map((era) => (
+    <section data-group>
+      {era.title && <h2>{era.title}</h2>}
+      {era.dates.map((date) => (
+        <section class="date" data-group>
+          <h3>{date.label}</h3>
+          {(date.date || date.note) && (
+            <p class="calendar">{date.date}{date.date && date.note && " · "}{date.note && <span class="note">{date.note}</span>}</p>
+          )}
+          {date.events.length > 0 && (
+            <ul>
+              {date.events.map((event) => (
+                <li id={event.id} class:list={{ unwitnessed: event.unwitnessed }} data-event data-tags={event.tags.map(slugifyTag).join(" ")}>
+                  <div class="text" set:html={resolve(event.html)} />
+                  {event.tags.length > 0 && (
+                    <div class="tags" data-pagefind-ignore>
+                      {event.tags.map((tag) => <a href={`?tag=${slugifyTag(tag)}`} data-tag={slugifyTag(tag)}>{tag}</a>)}
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ))}
+    </section>
+  ))}
+</world-timeline>
+
+<script>
+  class WorldTimeline extends HTMLElement {
+    connectedCallback() {
+      const filter = this.querySelector<HTMLElement>("[data-filter]");
+      if (!filter) return;
+      filter.hidden = false;
+      this.addEventListener("click", (event) => {
+        const target = (event.target as Element).closest<HTMLElement>("[data-tag]");
+        if (!target || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+        const url = new URL(location.href);
+        url.hash = "";
+        if (target.dataset.tag) url.searchParams.set("tag", target.dataset.tag);
+        else url.searchParams.delete("tag");
+        history.pushState(null, "", url);
+        this.show(target.dataset.tag ?? "");
+        // Chosen from an event, possibly far down a list that just got shorter.
+        if (!filter.contains(target)) {
+          filter.scrollIntoView({ block: "start" });
+          filter.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
+        }
+      });
+      const fromUrl = () => this.show(new URLSearchParams(location.search).get("tag") ?? "");
+      window.addEventListener("popstate", fromUrl);
+      fromUrl();
+    }
+
+    show(tag: string) {
+      const buttons = [...this.querySelectorAll<HTMLElement>("[data-filter] [data-tag]")];
+      // A link to a tag nobody uses any more shows everything, not nothing.
+      const chosen = buttons.some((button) => button.dataset.tag === tag) ? tag : "";
+      for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset.tag === chosen));
+      for (const event of this.querySelectorAll<HTMLElement>("[data-event]")) {
+        event.hidden = !!chosen && !(event.dataset.tags ?? "").split(" ").includes(chosen);
+      }
+      for (const group of this.querySelectorAll<HTMLElement>("[data-group]")) {
+        group.hidden = !!chosen && !group.querySelector("[data-event]:not([hidden])");
+      }
+    }
+  }
+  customElements.define("world-timeline", WorldTimeline);
+</script>
+
+<style>
+  .timeline {
+    display: block;
+    font-family: var(--color-font-body);
+  }
+
+  .timeline [hidden] {
+    display: none;
+  }
+
+  .filter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 2rem;
+    scroll-margin-top: 1rem;
+  }
+
+  .filter button {
+    font: inherit;
+    padding: 0.35rem 0.8rem;
+    color: var(--color-text-main);
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--card-radius);
+    cursor: pointer;
+  }
+
+  .filter button:hover {
+    border-color: var(--color-accent);
+  }
+
+  .filter button[aria-pressed="true"] {
+    color: var(--color-bg);
+    background: var(--color-text-main);
+    border-color: var(--color-text-main);
+  }
+
+  .count {
+    opacity: 0.75;
+    font-size: 0.85em;
+  }
+
+  h2,
+  h3 {
+    font-family: var(--color-font-heading);
+    line-height: 1.2;
+    margin: 0;
+  }
+
+  h2 {
+    font-size: 1.9rem;
+    color: var(--color-accent);
+    padding-bottom: 0.4rem;
+    border-bottom: 2px solid var(--color-border);
+    margin: 3rem 0 1.5rem;
+  }
+
+  h3 {
+    font-size: 1.3rem;
+    color: var(--color-text-main);
+  }
+
+  /* The line down the side, with a marker at each date. */
+  .date {
+    position: relative;
+    padding: 0 0 2rem 1.75rem;
+    border-left: 2px solid var(--color-border);
+    margin-left: 6px;
+  }
+
+  .date::before {
+    content: "";
+    position: absolute;
+    left: -7px;
+    top: 0.4rem;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--color-accent);
+  }
+
+  .calendar {
+    margin: 0.25rem 0 0;
+    color: var(--color-text-muted);
+  }
+
+  .date ul {
+    list-style: none;
+    margin: 0.9rem 0 0;
+    padding: 0;
+  }
+
+  .date li {
+    font-size: 1.15rem;
+    line-height: 1.6;
+    margin-bottom: 1rem;
+    scroll-margin-top: 1rem;
+  }
+
+  .date li:target {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 6px;
+  }
+
+  .unwitnessed .text {
+    font-style: italic;
+  }
+
+  .text :global(p) {
+    margin: 0 0 0.5rem;
+  }
+
+  .text :global(img) {
+    max-width: 100%;
+    height: auto;
+  }
+
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.1rem 0.9rem;
+    font-size: 0.95rem;
+  }
+
+  .tags a {
+    color: var(--color-text-muted);
+  }
+
+  .tags a:hover {
+    color: var(--color-accent);
+  }
+</style>

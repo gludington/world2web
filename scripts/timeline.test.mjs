@@ -1,0 +1,109 @@
+// Run with: node --test scripts/timeline.test.mjs
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  DEFAULT_CALENDAR, calendarDate, dateName, dayNumber, importTimeline, parseDateName, parseWhen,
+  relativeName, resolveTimeline, timelineToHtml,
+} from "./timeline.js";
+
+const today = { year: 735, moon: 11, day: 8 };
+const now = dayNumber(today);
+const labels = (view) => view.eras.flatMap((era) => era.dates.map((date) => date.label));
+
+test("day numbers and calendar dates convert both ways, before year 0 too", () => {
+  for (const n of [-1, 0, 27, 28, 335, 336, now]) assert.equal(dayNumber(calendarDate(n)), n);
+  assert.deepEqual(calendarDate(now - 8), { year: 735, moon: 10, day: 28 });
+  assert.equal(dateName(now), "Eleventh Moon 8th Day");
+  assert.equal(dateName(dayNumber({ year: 1, moon: 2, day: 22 })), "Second Moon 22nd Day");
+  assert.equal(dateName(dayNumber({ year: 1, moon: 2, day: 12 })), "Second Moon 12th Day");
+});
+
+test("dates are worded relative to today, no more exactly than they're known", () => {
+  const name = (ago, unit) => relativeName({ day: now - ago, unit }, now);
+  assert.deepEqual([0, 1, -1, -3, 2, 7, 13, 14, 40, 700].map((ago) => name(ago)), [
+    "Today", "Yesterday", "Tomorrow", "In 3 Days", "2 Days Ago", "1 Week Ago", "13 Days Ago", "2 Weeks Ago", "1 Moon Ago", "2 Years Ago",
+  ]);
+  assert.equal(name(43, "week"), "6 Weeks Ago");
+  assert.equal(name(365 * 9, "year"), "10 Years Ago");
+});
+
+test("moving today forward rewords worked-out dates and leaves written ones", () => {
+  const events = [{ id: "a", day: now - 1, html: "A" }, { id: "b", day: 340 * 336, words: "340s", unit: "year", html: "B" }];
+  assert.deepEqual(labels(resolveTimeline({ today, events })), ["340s", "Yesterday"]);
+  assert.deepEqual(labels(resolveTimeline({ today: { ...today, day: 11 }, events })), ["340s", "4 Days Ago"]);
+});
+
+test("events sort by day, keep their order within one, and GM-only ones are left out", () => {
+  const events = [
+    { id: "late", day: now, html: "" }, { id: "first", day: now - 5, html: "" },
+    { id: "secret", day: now - 5, html: "", gmOnly: true }, { id: "second", day: now - 5, html: "" },
+    { id: "hidden", day: now - 3, html: "", gmOnly: true },
+  ];
+  const view = resolveTimeline({ today, events });
+  assert.deepEqual(view.eras[0].dates.map((date) => date.events.map((event) => event.id)), [["first", "second"], ["late"]]);
+  assert.doesNotMatch(JSON.stringify(view), /secret|hidden|gmOnly/);
+});
+
+test("eras begin at their day; empty ones and noted empty days are handled", () => {
+  const view = resolveTimeline({
+    today,
+    eras: [{ title: "Act II", day: now }, { title: "Act I", day: now - 9 }, { title: "Act III", day: now + 90 }],
+    notes: { [now + 1]: "Deadline" },
+    events: [{ id: "a", day: now - 10, html: "" }, { id: "b", day: now - 9, html: "" }],
+  });
+  assert.deepEqual(view.eras.map((era) => [era.title, era.dates.length]), [["", 1], ["Act I", 1], ["Act II", 1]]);
+  assert.equal(view.eras[2].dates[0].note, "Deadline");
+});
+
+test("reads the ways people write dates", () => {
+  const day = (text) => { const when = parseWhen(text, now); return when && [(now - when.day), when.unit, when.words]; };
+  assert.deepEqual(day("3 Weeks Ago"), [21, "week", ""]);
+  assert.deepEqual(day("A Moon Ago"), [28, "moon", ""]);
+  assert.deepEqual(day("Tomorrow"), [-1, "day", ""]);
+  assert.deepEqual(day("100ish Years Ago"), [33600, "year", "100ish Years Ago"]);
+  assert.deepEqual(day("16-17 Years Ago"), [17 * 336, "year", "16-17 Years Ago"]);
+  assert.deepEqual(day("Four Centuries Ago"), [400 * 336, "year", "Four Centuries Ago"]);
+  assert.equal(parseWhen("340s", now).day, 340 * 336);
+  assert.equal(parseWhen("Thousands of Years Ago", now).guess, true);
+  assert.equal(parseWhen("Unknown Time Ago", now), null);
+  assert.deepEqual(parseDateName("Tenth Moon 22nd Day - Waxing Half Moon"), { moon: 10, day: 22, note: "Waxing Half Moon" });
+  assert.deepEqual(parseDateName("11th Moon, 8th Day"), { moon: 11, day: 8, note: "" });
+  assert.equal(parseDateName("Current Days - Act II"), null);
+});
+
+const PAGE = `<p><em>Italics were not witnessed.</em></p>
+<h1>Long Ago</h1><h2>340s</h2><ul><li><p><em>A war &amp; a </em><span style="color:red"><em>crown.</em></span></p></li></ul>
+<h2>Unknown Time Ago</h2><ul><li><p>A <em>wounded</em> prince.</p><ul><li><p>He had a sister.</p></li></ul></li></ul>
+<h1>Act I</h1><h2>2 Days Ago</h2><h4>Tenth Moon 6th Day - Full Moon</h4><ul><li>One</li></ul><ul><li>Two</li></ul>
+<h2>Today</h2><h4>Tenth Moon 8th Day</h4><ul><li>Three</li></ul>`;
+
+test("imports an ordinary page", () => {
+  const { timeline, problems } = importTimeline(PAGE, { year: 735 });
+  assert.deepEqual(timeline.today, { year: 735, moon: 10, day: 8 });
+  assert.equal(timeline.intro, "<p><em>Italics were not witnessed.</em></p>");
+  assert.deepEqual(timeline.events.map((e) => [e.html, e.unwitnessed]), [
+    ["A war &amp; a crown.", true],
+    ["<p>A <em>wounded</em> prince.</p><ul><li><p>He had a sister.</p></li></ul>", false],
+    ["One", false], ["Two", false], ["Three", false],
+  ]);
+  assert.deepEqual(problems, [{ text: "Unknown Time Ago", reason: "unknown" }]);
+  const view = resolveTimeline(timeline);
+  assert.deepEqual(view.eras.map((era) => era.title), ["Long Ago", "Act I"]);
+  assert.deepEqual(labels(view), ["340s", "Unknown Time Ago", "2 Days Ago", "Today"]);
+  assert.equal(view.eras[1].dates[0].note, "Full Moon");
+});
+
+test("a timeline written out as page text imports back the same", () => {
+  const { timeline } = importTimeline(PAGE, { year: 735 });
+  const html = timelineToHtml(resolveTimeline(timeline));
+  assert.deepEqual(importTimeline(html, { year: 735 }).timeline, timeline);
+});
+
+test("reports a date that disagrees with its heading, and text it can't place", () => {
+  const html = `<h1>Now</h1><h2>5 Days Ago</h2><h4>Tenth Moon 6th Day</h4><ul><li>One</li></ul><p>Stray.</p>
+<h2>Today</h2><h4>Tenth Moon 8th Day</h4><ul><li>Two</li></ul>`;
+  const { timeline, problems } = importTimeline(html, { year: 735 });
+  assert.deepEqual(problems.map((problem) => problem.reason), ["mismatch", "leftover"]);
+  assert.deepEqual(calendarDate(timeline.events[0].day), { year: 735, moon: 10, day: 6 });
+  assert.throws(() => importTimeline("<h1>X</h1>", { year: 1 }), /Today/);
+});
