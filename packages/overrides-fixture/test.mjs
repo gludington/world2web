@@ -98,6 +98,8 @@ test("a timeline page shows its events by date, with a tag filter", () => {
   assert.match(html, /<li id="bell"[^>]*data-tags="the-bell elves"/);
   assert.match(html, /<a href="\/test\/journals\/log\/first-post\/">the first post<\/a>/);
   assert.doesNotMatch(html, /Older sites show this/);
+  assert.match(html, /data-several/);
+  assert.match(html, /data-match="all"/);
 });
 
 test("events' tags reach the tag cloud and tag pages, listed under their timeline", () => {

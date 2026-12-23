@@ -5,8 +5,10 @@ import { slugifyTag } from "../lib/tags";
 
 // A timeline page's body. The Foundry module has already sorted, grouped and
 // worded everything (scripts/timeline.js there); this only shows it, with a
-// filter by tag. The filter is a plain enhancement: without JavaScript the
-// whole timeline shows and the filter doesn't.
+// filter by tag: a click shows one tag, a shift-click (or any click while
+// "Select several" is on) adds or removes one. The choice lives in the address
+// (?tag=a&tag=b&match=all). The filter is a plain enhancement: without
+// JavaScript the whole timeline shows and the filter doesn't.
 interface Props {
   timeline: NonNullable<CollectionEntry<"posts">["data"]["timeline"]>;
   world: string;
@@ -41,6 +43,17 @@ const sortedTags = [...tags].sort(([, a], [, b]) => a.name.localeCompare(b.name)
           </button>
         ))}
       </div>
+      {sortedTags.length > 1 && (
+        <div class="options">
+          <button type="button" data-several aria-pressed="false" title="Or hold Shift while clicking a tag">Select several</button>
+          <div class="match" role="group" aria-label="Show events with" data-match-options hidden>
+            <span aria-hidden="true">Show events with</span>
+            <button type="button" data-match="any" aria-pressed="true">any of these</button>
+            <button type="button" data-match="all" aria-pressed="false">all of these</button>
+          </div>
+        </div>
+      )}
+      <p class="none" role="status" data-none></p>
     </section>
   )}
 
@@ -77,38 +90,93 @@ const sortedTags = [...tags].sort(([, a], [, b]) => a.name.localeCompare(b.name)
       const filter = this.querySelector<HTMLElement>("[data-filter]");
       if (!filter) return;
       filter.hidden = false;
+      const severalButton = filter.querySelector<HTMLElement>("[data-several]");
+      const several = () => severalButton?.getAttribute("aria-pressed") === "true";
+      severalButton?.addEventListener("click", () => severalButton.setAttribute("aria-pressed", String(!several())));
+      for (const button of filter.querySelectorAll<HTMLElement>("[data-match]")) {
+        button.addEventListener("click", () => this.go(this.chosen(), button.dataset.match === "all"));
+      }
+
+      // Shift-clicking would otherwise select the text in between.
+      this.addEventListener("mousedown", (event) => {
+        if (event.shiftKey && (event.target as Element).closest("[data-tag]")) event.preventDefault();
+      });
       this.addEventListener("click", (event) => {
         const target = (event.target as Element).closest<HTMLElement>("[data-tag]");
-        if (!target || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        if (!target || event.ctrlKey || event.metaKey) return;
         event.preventDefault();
-        const url = new URL(location.href);
-        url.hash = "";
-        if (target.dataset.tag) url.searchParams.set("tag", target.dataset.tag);
-        else url.searchParams.delete("tag");
-        history.pushState(null, "", url);
-        this.show(target.dataset.tag ?? "");
-        // Chosen from an event, possibly far down a list that just got shorter.
-        if (!filter.contains(target)) {
+        const tag = target.dataset.tag;
+        const adding = !!tag && (event.shiftKey || several());
+        const before = target.getBoundingClientRect().top;
+        if (adding) {
+          const chosen = this.chosen();
+          this.go(chosen.includes(tag) ? chosen.filter((other) => other !== tag) : [...chosen, tag], this.matchAll());
+        } else {
+          this.go(tag ? [tag] : [], false);
+        }
+        if (filter.contains(target)) return;
+        if (adding && target.getClientRects().length) {
+          // Events above may have come or gone: keep this one where it was.
+          window.scrollBy({ top: target.getBoundingClientRect().top - before, behavior: "instant" });
+        } else {
+          // Chosen from an event, possibly far down a list that just got shorter.
           filter.scrollIntoView({ block: "start" });
-          filter.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
+          filter.querySelector<HTMLElement>(`[data-tag="${CSS.escape(tag ?? "")}"]`)?.focus({ preventScroll: true });
         }
       });
-      const fromUrl = () => this.show(new URLSearchParams(location.search).get("tag") ?? "");
-      window.addEventListener("popstate", fromUrl);
-      fromUrl();
+      window.addEventListener("popstate", () => this.show());
+      this.show();
     }
 
-    show(tag: string) {
-      const buttons = [...this.querySelectorAll<HTMLElement>("[data-filter] [data-tag]")];
-      // A link to a tag nobody uses any more shows everything, not nothing.
-      const chosen = buttons.some((button) => button.dataset.tag === tag) ? tag : "";
-      for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset.tag === chosen));
+    // Tags nobody uses any more are ignored, so an old link shows everything, not nothing.
+    chosen() {
+      const known = new Set([...this.querySelectorAll<HTMLElement>("[data-filter] [data-tag]")].map((button) => button.dataset.tag));
+      return [...new Set(new URLSearchParams(location.search).getAll("tag"))].filter((tag) => tag && known.has(tag));
+    }
+
+    matchAll() {
+      return new URLSearchParams(location.search).get("match") === "all";
+    }
+
+    go(tags: string[], all: boolean) {
+      const url = new URL(location.href);
+      url.hash = "";
+      url.searchParams.delete("tag");
+      url.searchParams.delete("match");
+      for (const tag of tags) url.searchParams.append("tag", tag);
+      if (all && tags.length) url.searchParams.set("match", "all");
+      if (url.href !== location.href) history.pushState(null, "", url);
+      this.show();
+    }
+
+    show() {
+      const chosen = this.chosen();
+      const all = this.matchAll();
+      for (const button of this.querySelectorAll<HTMLElement>("[data-filter] [data-tag]")) {
+        const tag = button.dataset.tag;
+        button.setAttribute("aria-pressed", String(tag ? chosen.includes(tag) : !chosen.length));
+      }
+      for (const link of this.querySelectorAll<HTMLElement>("[data-event] [data-tag]")) {
+        link.toggleAttribute("data-chosen", chosen.includes(link.dataset.tag ?? ""));
+      }
+      for (const button of this.querySelectorAll<HTMLElement>("[data-match]")) {
+        button.setAttribute("aria-pressed", String((button.dataset.match === "all") === all));
+      }
+      const options = this.querySelector<HTMLElement>("[data-match-options]");
+      if (options) options.hidden = chosen.length < 2;
+
+      let shown = 0;
       for (const event of this.querySelectorAll<HTMLElement>("[data-event]")) {
-        event.hidden = !!chosen && !(event.dataset.tags ?? "").split(" ").includes(chosen);
+        const tags = (event.dataset.tags ?? "").split(" ");
+        const has = (tag: string) => tags.includes(tag);
+        event.hidden = !!chosen.length && !(all ? chosen.every(has) : chosen.some(has));
+        if (!event.hidden) shown += 1;
       }
       for (const group of this.querySelectorAll<HTMLElement>("[data-group]")) {
-        group.hidden = !!chosen && !group.querySelector("[data-event]:not([hidden])");
+        group.hidden = !!chosen.length && !group.querySelector("[data-event]:not([hidden])");
       }
+      const none = this.querySelector<HTMLElement>("[data-none]");
+      if (none) none.textContent = chosen.length && !shown ? "No events have all of these tags." : "";
     }
   }
   customElements.define("world-timeline", WorldTimeline);
@@ -127,6 +195,50 @@ const sortedTags = [...tags].sort(([, a], [, b]) => a.name.localeCompare(b.name)
   .filter {
     margin-bottom: 2rem;
     scroll-margin-top: 1rem;
+  }
+
+  .options,
+  .match {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .options {
+    margin-top: 1rem;
+    gap: 0.75rem 1.5rem;
+    color: var(--color-text-muted);
+    font-size: 0.95rem;
+  }
+
+  .options button {
+    font: inherit;
+    color: var(--color-text-muted);
+    background: none;
+    border: 1px solid var(--color-border);
+    line-height: 1.3;
+    padding: 0.15rem 0.5rem;
+    cursor: pointer;
+  }
+
+  .options button:hover {
+    color: var(--color-accent);
+  }
+
+  .options button[aria-pressed="true"] {
+    color: var(--color-bg);
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+  }
+
+  .none {
+    margin: 1rem 0 0;
+    font-size: 1.15rem;
+  }
+
+  .none:empty {
+    display: none;
   }
 
   .era,
@@ -213,6 +325,11 @@ const sortedTags = [...tags].sort(([, a], [, b]) => a.name.localeCompare(b.name)
 
   .tags a {
     color: var(--color-text-muted);
+  }
+
+  .tags a[data-chosen] {
+    color: var(--color-accent);
+    font-weight: bold;
   }
 
   .tags a:hover {

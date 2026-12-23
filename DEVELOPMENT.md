@@ -510,6 +510,8 @@ still reads normally. The flag is what's published; text changed in another edit
 - The site gets the timeline already sorted and worded, in the post's `timeline` frontmatter
   (`packages/site/src/content.config.ts`, shown by `components/Timeline.astro`). The post's body has
   the same as plain HTML, for sites on an older version.
+- The tag filter's choice is in the page address: `?tag=a&tag=b`, plus `&match=all` for events with
+  every tag rather than any. Shift-click, or "Select several", adds and removes tags.
 
 ## Testing
 
