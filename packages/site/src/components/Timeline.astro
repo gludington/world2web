@@ -6,7 +6,7 @@ import { slugifyTag } from "../lib/tags";
 // A timeline page's body. The Foundry module has already sorted, grouped and
 // worded everything (scripts/timeline.js there); this only shows it, with a
 // filter by tag: a click shows one tag, a shift-click (or any click while
-// "Select several" is on) adds or removes one. The choice lives in the address
+// "Select several", on touchscreens, is on) adds or removes one. The choice lives in the address
 // (?tag=a&tag=b&match=all). The filter is a plain enhancement: without
 // JavaScript the whole timeline shows and the filter doesn't.
 interface Props {
@@ -45,7 +45,8 @@ const sortedTags = [...tags].sort(([, a], [, b]) => a.name.localeCompare(b.name)
       </div>
       {sortedTags.length > 1 && (
         <div class="options">
-          <button type="button" data-several aria-pressed="false" title="Or hold Shift while clicking a tag">Select several</button>
+          <button type="button" data-several aria-pressed="false">Select several</button>
+          <span class="shift-hint">Shift-click to choose more than one</span>
           <div class="match" role="group" aria-label="Show events with" data-match-options hidden>
             <span aria-hidden="true">Show events with</span>
             <button type="button" data-match="any" aria-pressed="true">any of these</button>
@@ -236,6 +237,21 @@ const sortedTags = [...tags].sort(([, a], [, b]) => a.name.localeCompare(b.name)
 
   .filter button[aria-pressed="true"] .tag-count {
     color: inherit;
+  }
+
+  /* A touchscreen has no Shift key, so it gets a button instead of the hint. */
+  [data-several] {
+    display: none;
+  }
+
+  @media (hover: none), (pointer: coarse) {
+    [data-several] {
+      display: inline-block;
+    }
+
+    .shift-hint {
+      display: none;
+    }
   }
 
   .none {
