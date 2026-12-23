@@ -57,6 +57,13 @@ column), then add blocks and drag them into place: recent posts, one journal's p
 text, a short message, an image, or the Browse, Authors, Tags and Links lists. **Back to Standard**
 undoes it all. The change goes live with your next **Publish to Web**.
 
+### Timelines
+
+Right-click a text page in a journal and choose **Make a Timeline** to turn it into dated events that
+sort themselves, with "3 Days Ago" kept up to date, moon phases, and tags on each event. A timeline
+you've already written as headings and bullets can be imported. On your site, visitors can filter it
+by tag.
+
 ### Letting players publish
 
 Turn on **Allow Player Self-Publish** in the module settings. Players can then publish journals
