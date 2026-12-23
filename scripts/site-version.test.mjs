@@ -42,11 +42,19 @@ test("planSitePin: unparseable package.json is reported, not overwritten", () =>
   assert.deepEqual(planSitePin("{ nope", { siteVersion: "0.21.0" }), { status: "invalid" });
 });
 
+test("isSiteVersionPublished: listed but not downloadable yet doesn't count", async () => {
+  const fetchImpl = async (url) => ({ status: url.endsWith(".tgz") ? 404 : 200 });
+  assert.equal(await isSiteVersionPublished("0.25.0", fetchImpl), false);
+});
+
 test("isSiteVersionPublished: true only for a 200 from the registry; never throws", async () => {
   const calls = [];
   const ok = await isSiteVersionPublished("0.21.0", async (url) => (calls.push(url), { status: 200 }));
   assert.equal(ok, true);
-  assert.equal(calls[0], "https://registry.npmjs.org/@world2web/site/0.21.0");
+  assert.deepEqual(calls, [
+    "https://registry.npmjs.org/@world2web/site/0.21.0",
+    "https://registry.npmjs.org/@world2web/site/-/site-0.21.0.tgz",
+  ]);
   assert.equal(await isSiteVersionPublished("9.9.9", async () => ({ status: 404 })), false);
   assert.equal(
     await isSiteVersionPublished("0.21.0", async () => {

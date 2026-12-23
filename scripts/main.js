@@ -7,6 +7,7 @@ import {
   resolveJournalAuthor,
   resolveDefaultRoot,
   checkHomepageLink,
+  featuredOnHomepage,
   MAX_HOMEPAGE_LINKS,
 } from "./collector.js";
 import { renderPayloadToFiles, buildSiteConfigFile, buildWorldConfigFile } from "./render.js";
@@ -15,7 +16,8 @@ import { planSitePin, isSiteVersionPublished } from "./site-version.js";
 import { collectAssets, rewriteAssetReferences } from "./assets.js";
 import { scopedDeletionUuids } from "./ownership.js";
 import { openHomeBuilderDialog } from "./home-builder.js";
-import { cleanHomeLayout } from "./home-layout.js";
+import { cleanHomeLayout, standardHomeLayout } from "./home-layout.js";
+import { createDeletionTracker } from "./deletions.js";
 
 const MODULE_ID = "world2web";
 const I18N_NS = "WORLD2WEB";
@@ -484,31 +486,38 @@ function planPublishedPaths(payload, worldSlug) {
 }
 
 /**
- * A previously-published page or entry was just deleted -- see the "Deleted pages/entries" section
- * above. Records its UUID in `pendingDeletions` (along with a snapshot of its owning entry's
+ * Previously-published pages, or a whole entry, were just deleted -- see the "Deleted
+ * pages/entries" section above. Records their UUIDs in `pendingDeletions` (along with a snapshot of its owning entry's
  * ownership map, so a player's later scoped publish -- see "Player self-publish" below -- can tell
  * whether this deletion is theirs to retract, since the entry itself won't exist anymore to check
  * directly by then) and refreshes the sync buttons immediately, since nothing else could notice
  * this happened otherwise (by the next render there's no document left for the usual per-page scan
  * to see).
  *
- * @param {JournalEntryPage} page The Foundry native JournalEntryPage document that was deleted.
- * @param {JournalEntry|null|undefined} entry The page's owning JournalEntry -- passed in rather
+ * @param {JournalEntryPage[]} pages The Foundry native JournalEntryPage documents that were deleted.
+ * @param {JournalEntry|null|undefined} entry The pages' owning JournalEntry -- passed in rather
  *   than read from `page.parent`, since a whole-entry deletion may have already detached that
  *   reference by the time this runs; see the delete hooks at the bottom of this file for why each
  *   one passes it explicitly.
  * @returns {Promise<void>}
  */
-async function trackDeletedPage(page, entry) {
-  if (!page?.flags?.[MODULE_ID]?.publishedAt) return; // never published -- nothing to retract
-  const pending = game.settings.get(MODULE_ID, "pendingDeletions");
-  if (pending[page.uuid]) return; // already tracked
-  await game.settings.set(MODULE_ID, "pendingDeletions", {
-    ...pending,
-    [page.uuid]: { ownership: entry?.ownership ?? {} },
-  });
+async function trackDeletedPages(pages, entry) {
+  // Deletions are announced to every connected user; only a GM can record them.
+  if (!game.user.can("SETTINGS_MODIFY")) return;
+  const published = pages.filter((page) => page?.flags?.[MODULE_ID]?.publishedAt); // the rest have nothing to retract
+  if (!published.length) return;
+  try {
+    await saveDeletions(published, entry?.ownership ?? {});
+  } catch (err) {
+    console.error(`${MODULE_ID} | Couldn't record deleted pages, so they may stay on the site`, err);
+  }
   refreshSyncButtonColors();
 }
+
+const saveDeletions = createDeletionTracker({
+  read: () => game.settings.get(MODULE_ID, "pendingDeletions"),
+  write: (pending) => game.settings.set(MODULE_ID, "pendingDeletions", pending),
+});
 
 /**
  * Collects + fetches/content-addresses images + renders, then lands everything that changed --
@@ -572,7 +581,7 @@ async function publishToGitHub({ scopedToCaller = false, notify = screenNotify }
     // already right.
     ...assetFiles.map(({ path, buffer }) => ({ path, buffer, ifMissing: true })),
   ];
-  const sitePin = await planSitePinFile(config);
+  const sitePin = await planSitePinFile(config, notify);
   if (sitePin) writes.push(sitePin.file);
 
   // Removed in the same commit, each only if the file there is still that
@@ -637,25 +646,31 @@ async function publishToGitHub({ scopedToCaller = false, notify = screenNotify }
  * `@world2web/site` version matching this module -- see site-version.js. Never fails the publish:
  * any problem is logged and the publish goes ahead without it.
  *
- * Skipped when the setting is off, when the matching version isn't on npm (a development build,
- * or an unpublished release -- pinning to it would break every host build), or when the repo
+ * Skipped when the setting is off, when the matching version can't be installed from npm yet (just
+ * released, or a development build -- pinning to it would break every host build), or when the repo
  * doesn't use the site package at all.
  *
  * @param {{owner: string, repo: string, token: string, branch: string}} config
+ * @param {{warn: Function}} notify Told when the update has to wait for npm.
  * @returns {Promise<{file: {path: string, content: string}, version: string}|null>}
  */
-async function planSitePinFile(config) {
+async function planSitePinFile(config, notify) {
   try {
     if (!game.settings.get(MODULE_ID, "manageSiteVersion")) return null;
     const version = game.modules.get(MODULE_ID)?.version;
-    if (!version || !(await isSiteVersionPublished(version))) return null;
+    if (!version) return null;
 
     const existing = await readRepoFile({ ...config, path: "package.json" });
     const plan = planSitePin(existing?.content ?? null, { siteVersion: version });
     if (plan.status === "invalid") {
       console.warn(`${MODULE_ID} | The site's package.json couldn't be parsed; leaving it alone.`);
     }
-    return plan.status === "updated" ? { file: { path: "package.json", content: plan.content }, version } : null;
+    if (plan.status !== "updated") return null;
+    if (!(await isSiteVersionPublished(version))) {
+      notify.warn(`${t("Notify.Prefix")}: ${t("Notify.SiteUpdateNotReady", { version })}`);
+      return null;
+    }
+    return { file: { path: "package.json", content: plan.content }, version };
   } catch (err) {
     console.warn(`${MODULE_ID} | Couldn't check the site's package version; skipping.`, err);
     return null;
@@ -784,6 +799,7 @@ Hooks.once("ready", () => {
   // Exposed for console use: game.modules.get("world2web").api.collect()
   mod.api = { collect: collectJournalData, download: downloadJournalData, publish: publishToGitHub };
   migrateTokenToWorld();
+  migrateHomepageChoice();
 });
 
 // --- Connect to GitHub ------------------------------------------------------------
@@ -892,6 +908,36 @@ async function migrateTokenToWorld() {
     }
   } catch (err) {
     console.error(`${MODULE_ID} | Couldn't move the GitHub token back to the world setting`, err);
+  }
+}
+
+/**
+ * Before 0.26.0 a journal was put on the home page with a "Homepage" choice in its Publishing
+ * Settings. That's a Journal block in the Home Page editor now, so a world still using the old
+ * choice gets the layout that looks the same, and the old flags are cleared. An arrangement the GM
+ * already made wins, as it did before.
+ *
+ * @returns {Promise<void>}
+ */
+async function migrateHomepageChoice() {
+  if (!game.users.activeGM?.isSelf) return; // one GM, not all of them at once
+  try {
+    const flagged = game.journal.contents.filter((entry) => featuredOnHomepage(entry) !== "none");
+    if (!flagged.length) return;
+    const arranged = !!cleanHomeLayout(game.settings.get(MODULE_ID, "homeLayout"));
+    // An unpublished journal wasn't showing. Its choice is kept, and moved
+    // over if it's published again.
+    const done = arranged ? flagged : flagged.filter((entry) => entry.flags[MODULE_ID].published);
+    if (!done.length) return;
+    if (!arranged) {
+      const [entry] = done;
+      const layout = standardHomeLayout({ uuid: entry.uuid, mode: featuredOnHomepage(entry) });
+      await game.settings.set(MODULE_ID, "homeLayout", layout);
+      ui.notifications.info(`${t("Notify.Prefix")}: ${t("Notify.HomepageMoved", { name: entry.name })}`, { permanent: true });
+    }
+    for (const entry of done) await entry.update({ flags: { [MODULE_ID]: { homepage: "none" } } });
+  } catch (err) {
+    console.error(`${MODULE_ID} | Couldn't move the Homepage choice into the Home Page editor`, err);
   }
 }
 
@@ -1070,7 +1116,7 @@ function escapeHtml(str) {
 // own owned journals get collected (collector.js's collectJournalData()'s own
 // scopedToCaller), and only their own owned deletions get retracted
 // (planPendingDeletions()'s own scopedToCaller, checked against the
-// ownership snapshot trackDeletedPage() captures at delete time -- the
+// ownership snapshot trackDeletedPages() captures at delete time -- the
 // document itself won't exist anymore to check directly by then).
 // Dev Sync stays GM-only unconditionally regardless of this setting --
 // downloading the raw collected payload isn't something this feature was
@@ -1485,9 +1531,6 @@ async function openJournalConfigDialog(entry) {
   const config = entry.flags?.[MODULE_ID] ?? {};
   const defaultAuthor = resolveDefaultAuthor(entry);
   const defaultRoot = resolveDefaultRoot(entry);
-  // A home page arranged in the Home Page editor says for itself which
-  // journals it shows, so the Homepage choice below does nothing then.
-  const homeIsCustom = !!cleanHomeLayout(game.settings.get(MODULE_ID, "homeLayout"));
 
   const content = `
     <fieldset>
@@ -1534,21 +1577,6 @@ async function openJournalConfigDialog(entry) {
         </select>
         <p class="hint">${t("Dialog.PostOrderHint")}</p>
       </div>
-      ${
-        // GM-only: the homepage is site-wide, so a player allowed to
-        // self-publish their own journal shouldn't be able to take it over.
-        game.user.isGM
-          ? `<div class="form-group">
-        <label>${t("Dialog.HomepageLabel")}</label>
-        <select name="homepage" ${homeIsCustom ? "disabled" : ""}>
-          <option value="none" ${!["above", "replace"].includes(config.homepage) ? "selected" : ""}>${t("Dialog.HomepageNone")}</option>
-          <option value="above" ${config.homepage === "above" ? "selected" : ""}>${t("Dialog.HomepageAbove")}</option>
-          <option value="replace" ${config.homepage === "replace" ? "selected" : ""}>${t("Dialog.HomepageReplace")}</option>
-        </select>
-        <p class="hint">${t(homeIsCustom ? "Dialog.HomepageCustomHint" : "Dialog.HomepageHint")}</p>
-      </div>`
-          : ""
-      }
     </fieldset>
   `;
 
@@ -1570,8 +1598,6 @@ async function openJournalConfigDialog(entry) {
           root: button.form.elements.root.value,
           tags: button.form.elements.tags.value,
           postOrder: button.form.elements.postOrder.value,
-          // Absent for non-GMs (the field isn't rendered for them).
-          homepage: button.form.elements.homepage?.value,
         }),
       },
       { action: "cancel", label: "WORLD2WEB.Dialog.Cancel", icon: "fa-solid fa-xmark" },
@@ -1606,28 +1632,7 @@ async function openJournalConfigDialog(entry) {
     flagsUpdate.publishedAt = Date.now();
   }
 
-  // Only written when the field was shown (GM), so a player's save never
-  // touches it.
-  const homepage =
-    game.user.isGM && result.homepage !== undefined
-      ? ["above", "replace"].includes(result.homepage)
-        ? result.homepage
-        : "none"
-      : undefined;
-  if (homepage !== undefined) flagsUpdate.homepage = homepage;
-
   await entry.update({ flags: { [MODULE_ID]: flagsUpdate } });
-
-  // At most one homepage journal per world: featuring this one un-features
-  // any other, rather than leaving the site to pick between two.
-  if (homepage && homepage !== "none") {
-    for (const other of game.journal.contents) {
-      if (other === entry) continue;
-      if (["above", "replace"].includes(other.flags?.[MODULE_ID]?.homepage)) {
-        await other.update({ flags: { [MODULE_ID]: { homepage: "none" } } });
-      }
-    }
-  }
 
   ui.notifications.info(`${t("Notify.Prefix")}: ${t("Notify.PublishingSettingsSaved", { name: entry.name })}`);
 }
@@ -2014,7 +2019,7 @@ function unpublishableMessage(page) {
  * confirmed synced, or leaves default styling alone if nothing's ever been published at all. Also
  * amber whenever a relevant `pendingDeletions` entry exists -- a deleted page/entry no longer
  * exists to be caught by the per-page scan below at all, so that's the only other place this needs
- * checking (see {@link trackDeletedPage}).
+ * checking (see {@link trackDeletedPages}).
  *
  * For the GM this is the same global scan it's always been -- amber if *anything*, anyone's, is
  * pending. For a non-GM (only reached here at all when `allowPlayerSelfPublish` is on, see "Player
@@ -2388,21 +2393,19 @@ Hooks.on("updateJournalEntry", (entry) => {
 // A deleted page no longer exists anywhere in Foundry's own collections --
 // this hook, firing with the (about to be removed) document still intact,
 // is the only chance to notice it happened at all. See the "Deleted
-// pages/entries" section (trackDeletedPage()) further up this file.
+// pages/entries" section (trackDeletedPages()) further up this file.
 Hooks.on("deleteJournalEntryPage", (page) => {
-  trackDeletedPage(page, page.parent);
+  trackDeletedPages([page], page.parent);
 });
 
 // Deleting a whole entry takes every one of its pages with it. Whether
 // Foundry also separately fires deleteJournalEntryPage for each child in
-// this case is unconfirmed against a live instance -- trackDeletedPage()
-// is idempotent (a plain "already tracked?" check), so calling it here
+// this case is unconfirmed against a live instance -- tracking a page twice
+// changes nothing (see deletions.js), so calling it here
 // regardless is harmless either way, not a double-count. Passes `entry`
 // explicitly (rather than relying on each page's own `.parent`) since
 // there's no guarantee that reference is still intact once the parent
 // itself is mid-deletion.
 Hooks.on("deleteJournalEntry", (entry) => {
-  for (const page of entry.pages?.contents ?? []) {
-    trackDeletedPage(page, entry);
-  }
+  trackDeletedPages(entry.pages?.contents ?? [], entry);
 });

@@ -1203,6 +1203,32 @@ test("a relative @UUID link in a published text page is made absolute in the col
   });
 });
 
+test("journal homepage mode: follows the home page layout's first Journal block, for sites that can't read layouts", async () => {
+  const { collectJournalData } = await import("./collector.js");
+  const page = (id) => fakePage({ uuid: `JournalEntry.${id}.JournalEntryPage.p`, name: "P", published: true, publishedAt: 1, updatedAt: 1 });
+  const journals = ["a", "b"].map((id) =>
+    fakeJournalEntry({
+      uuid: `JournalEntry.${id}`,
+      name: id,
+      config: { published: true, homepage: id === "b" ? "replace" : undefined },
+      pages: [page(id)],
+    }),
+  );
+  const journal = (id) => ({ type: "journal", journal: `JournalEntry.${id}` });
+  const modes = async (main) => {
+    let result;
+    const homeLayout = { template: "single", regions: { main } };
+    await withMockFoundry({ journalEntries: journals, users: [], settings: { homeLayout } }, async () => {
+      result = Object.fromEntries((await collectJournalData()).journals.map((j) => [j.title, j.homepage]));
+    });
+    return result;
+  };
+  assert.deepEqual(await modes([journal("a"), journal("b")]), { a: "replace", b: "none" });
+  assert.deepEqual(await modes([journal("a"), { type: "recent" }]), { a: "above", b: "none" });
+  // An arrangement without the journal beats the old choice still on it.
+  assert.deepEqual(await modes([{ type: "tags" }]), { a: "none", b: "none" });
+});
+
 test("journal homepage mode: defaults to 'none', passes 'above'/'replace' through, rejects anything else", async () => {
   const { collectJournalData } = await import("./collector.js");
   const page = () =>

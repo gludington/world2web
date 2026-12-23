@@ -147,16 +147,16 @@ jobs:
             --generate-notes
 
       # The public releases/download/<tag>/<asset> URL has a brief CDN
-      # propagation delay after upload (observed live, resolved within
-      # ~10s) -- confirm the actual manifest and download URLs Foundry
-      # will hit both resolve before calling this run successful, rather
+      # propagation delay after upload (usually ~10s, but over 30s has
+      # happened, hence up to 3 minutes each) -- confirm the actual
+      # manifest and download URLs Foundry will hit both resolve before calling this run successful, rather
       # than trusting gh's own upload response.
       - name: Verify the public manifest and download URLs
         if: steps.check.outputs.exists == 'false'
         run: |
           version="${{ steps.version.outputs.value }}"
           base="https://github.com/${{ github.repository }}/releases/download/v${version}"
-          for i in 1 2 3 4 5 6; do
+          for i in $(seq 36); do
             manifest_code=$(curl -s -o /tmp/manifest.json -w "%{http_code}" -L "${base}/module.json")
             if [ "$manifest_code" = "200" ]; then break; fi
             sleep 5
@@ -164,7 +164,7 @@ jobs:
           test "$manifest_code" = "200" || { echo "manifest never resolved (last: $manifest_code)"; exit 1; }
 
           download_url=$(jq -r .download /tmp/manifest.json)
-          for i in 1 2 3 4 5 6; do
+          for i in $(seq 36); do
             download_code=$(curl -s -o /dev/null -w "%{http_code}" -L "$download_url")
             if [ "$download_code" = "200" ]; then break; fi
             sleep 5

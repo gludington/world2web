@@ -6,6 +6,8 @@ body {
   padding: 3rem 10% 5rem 10%;
   line-height: 1.5;
   font-size: 1.15rem;
+  /* Long addresses and other unbroken text wrap rather than widen the page. */
+  overflow-wrap: break-word;
   -webkit-font-smoothing: antialiased;
 }
 

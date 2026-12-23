@@ -3,7 +3,7 @@
  * the "Home Page" button in Configure Settings (GM only). Saves the `homeLayout` world setting,
  * which reaches the site on the next Publish to Web. The data model is in home-layout.js.
  */
-import { isPageTypePublishable, resolveHomepage } from "./collector.js";
+import { isPageTypePublishable } from "./collector.js";
 import {
   HOME_BLOCKS,
   HOME_TEMPLATES,
@@ -11,6 +11,7 @@ import {
   MAX_POST_COUNT,
   blockProblem,
   cleanHomeLayout,
+  featureJournal,
   moveBlock,
   regionsOf,
   standardHomeLayout,
@@ -30,12 +31,6 @@ function fileName(path) {
   } catch {
     return name; // a "%" that isn't an escape
   }
-}
-
-/** The journal Publishing Settings put on the home page, for {@link standardHomeLayout}. */
-function featuredJournal() {
-  const entry = game.journal.contents.find((e) => isPublished(e) && resolveHomepage(e) !== "none");
-  return entry ? { uuid: entry.uuid, mode: resolveHomepage(entry) } : null;
 }
 
 /**
@@ -67,7 +62,7 @@ class HomeBuilder {
     this.openDialog = openDialog;
     /** False while the page is the standard one, which is saved as "no layout". */
     this.custom = !!saved;
-    this.setLayout(saved ?? standardHomeLayout(featuredJournal()));
+    this.setLayout(saved ?? standardHomeLayout());
     this.openId = null;
     this.showProblems = false;
     this.drag = null;
@@ -187,6 +182,11 @@ class HomeBuilder {
       </div>
       <div class="w2w-home-status">
         <span class="hint">${this.custom ? t("StatusCustom") : t("StatusStandard")}</span>
+        ${
+          full || this.blocks().some((block) => block.type === "journal")
+            ? ""
+            : `<button type="button" data-act="feature" title="${esc(t("FeatureHint"))}"><i class="fa-solid fa-book-open"></i> ${t("Feature")}</button>`
+        }
         ${this.custom ? `<button type="button" data-act="standard"><i class="fa-solid fa-rotate-left"></i> ${t("UseStandard")}</button>` : ""}
       </div>`;
     if (focus) this.root.querySelector(focus)?.focus();
@@ -393,8 +393,16 @@ class HomeBuilder {
         this.layout.regions[at.region].splice(at.index, 1);
         this.custom = true;
         return this.render(`[data-act="add"]`);
+      case "feature": {
+        const block = this.identify(featureJournal(this.layout));
+        this.openId = block.id;
+        this.custom = true;
+        this.render(`[data-id="${block.id}"] [data-field]`);
+        this.root.querySelector(`[data-id="${block.id}"]`)?.scrollIntoView({ block: "nearest" });
+        return;
+      }
       case "standard":
-        this.setLayout(standardHomeLayout(featuredJournal()));
+        this.setLayout(standardHomeLayout());
         this.openId = null;
         this.custom = false;
         return this.render(`[data-act="template"][aria-pressed="true"]`);
