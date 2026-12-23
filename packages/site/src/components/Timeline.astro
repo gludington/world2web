@@ -226,10 +226,16 @@ const sortedTags = [...tags].sort(([, a], [, b]) => a.name.localeCompare(b.name)
     color: var(--color-accent);
   }
 
-  .options button[aria-pressed="true"] {
+  /* Everything that's selected, tags included. Text and background swap, which reads clearly in
+     every theme and can't be mistaken for hovering. */
+  .filter button[aria-pressed="true"] {
     color: var(--color-bg);
-    background: var(--color-accent);
-    border-color: var(--color-accent);
+    background: var(--color-text-main);
+    border-color: var(--color-text-main);
+  }
+
+  .filter button[aria-pressed="true"] .tag-count {
+    color: inherit;
   }
 
   .none {
