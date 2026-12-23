@@ -250,6 +250,56 @@ export function timelineTags({ events }) {
   return [...tags.values()].sort((a, b) => a.localeCompare(b));
 }
 
+const hasTag = (event, tag) => (event.tags ?? []).some((other) => other.toLowerCase() === tag.toLowerCase());
+
+export const hasTags = (event, tags) => tags.every((tag) => hasTag(event, tag));
+
+/** Adds tags to the events with these ids, spelled as they already are elsewhere in the timeline. */
+export function addTags(timeline, ids, tags) {
+  const known = timelineTags(timeline);
+  const spelled = tags.map((tag) => known.find((other) => other.toLowerCase() === tag.toLowerCase()) ?? tag);
+  const chosen = new Set(ids);
+  const add = (event) => ({ ...event, tags: [...(event.tags ?? []), ...spelled.filter((tag) => !hasTag(event, tag))] });
+  return { ...timeline, events: timeline.events.map((event) => (chosen.has(event.id) ? add(event) : event)) };
+}
+
+const foldLetter = (letter) => letter.normalize("NFD").replace(/\p{M}/gu, "").replace(/[\u2018\u2019]/g, "'").toLowerCase();
+
+/**
+ * Finds events that mention any of `words`, in the order they're shown. Capitals and accents don't
+ * matter, and a word only has to start the same: "hag" finds "hags", but "ez" doesn't find "freeze".
+ *
+ * @param {object} timeline
+ * @param {string[]} words
+ * @returns {{event: object, before: string, match: string, after: string}[]} With the text around
+ *   the first mention, all of it plain text.
+ */
+export function findEvents(timeline, words) {
+  const wanted = words.map((word) => [...word.trim()].map(foldLetter).join("")).filter(Boolean);
+  if (!wanted.length) return [];
+  const pattern = new RegExp(
+    `(?<![\\p{L}\\p{N}])(?:${wanted.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "u",
+  );
+  const found = [];
+  for (const event of [...timeline.events].sort((a, b) => a.day - b.day)) {
+    const letters = [...plainText(event.html.replace(/<\/(?:p|li|h[1-6]|div)>/gi, " "))];
+    // Folding can change a letter's length, so remember which one each came from.
+    const from = letters.flatMap((letter, i) => Array(foldLetter(letter).length).fill(i));
+    const match = letters.map(foldLetter).join("").match(pattern);
+    if (!match) continue;
+    const start = from[match.index];
+    const end = from[match.index + match[0].length - 1] + 1;
+    const text = (a, b) => letters.slice(Math.max(0, a), b).join("");
+    found.push({
+      event,
+      before: (start > 60 ? "…" : "") + text(start - 60, start),
+      match: text(start, end),
+      after: text(end, end + 100) + (end + 100 < letters.length ? "…" : ""),
+    });
+  }
+  return found;
+}
+
 /** A new, empty timeline. */
 export function emptyTimeline({ calendar = DEFAULT_CALENDAR, today, intro = "" }) {
   return { calendar, today, intro, eras: [], phases: phasesFor(calendar), notes: [], events: [] };

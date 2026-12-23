@@ -379,3 +379,25 @@
 .w2w-timeline-row button {
   flex: 0 0 auto;
 }
+
+.w2w-timeline-found {
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.w2w-timeline-found label.checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  padding: 0.3rem 0;
+  line-height: 1.4;
+}
+
+.w2w-timeline-found input {
+  flex: 0 0 auto;
+}
+
+.w2w-timeline-count {
+  align-self: center;
+  margin-right: auto;
+}

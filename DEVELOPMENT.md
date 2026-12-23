@@ -504,6 +504,7 @@ still reads normally. The flag is what's published; text changed in another edit
   dates, bullets events) and reports whatever needs checking.
 - `scripts/timeline-editor.js`: the sheet and dialogs. "Make a Timeline" is in a page's right-click
   menu in the journal's page list, and in the page editor's title bar.
+- "Find and Tag" (`findEvents()`, `addTags()`) tags every event mentioning a name in one go.
 - GM-only events are Foundry secret blocks in the page's text and are never published. Importing a
   secret block keeps its events GM only.
 - The site gets the timeline already sorted and worded, in the post's `timeline` frontmatter

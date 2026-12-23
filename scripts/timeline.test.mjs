@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   DEFAULT_CALENDAR, calendarDate, dateName, dayNumber, importTimeline, parseDateName, parseWhen,
-  relativeName, resolveTimeline, timelineToHtml, changeCalendar, eventBeside, moveEvent, putEvent, removeEvent, timelineTags, putNote, phaseOn, phasesFor,
+  relativeName, resolveTimeline, timelineToHtml, changeCalendar, eventBeside, moveEvent, putEvent, removeEvent, timelineTags, putNote, phaseOn, phasesFor, addTags, findEvents,
 } from "./timeline.js";
 
 const today = { year: 735, moon: 11, day: 8 };
@@ -207,4 +207,24 @@ test("a day with only GM events stays secret even when it has a moon phase", () 
   const day = dayNumber({ year: 735, moon: 11, day: 1 });
   const html = timelineToHtml(resolveTimeline({ today, phases: phasesFor(DEFAULT_CALENDAR), events: [{ id: "a", day, html: "x", gmOnly: true }] }, { includeGmOnly: true }));
   assert.match(html, /^<section class="secret"[^>]*><h2>1 Week Ago<\/h2><h4[^>]*>Eleventh Moon 1st Day - Full Moon</);
+});
+
+test("finds events that mention a word, in date order, with the text around it", () => {
+  const events = [
+    { id: "b", day: 2, html: "Two <em>Hags</em> &amp; a raven." }, { id: "a", day: 1, html: "<p>They freeze.</p><p>Ez waits for Lirnë’s call.</p>" },
+    { id: "c", day: 3, html: `${"x ".repeat(80)}Strahd ${"y ".repeat(80)}` },
+  ];
+  const ids = (...words) => findEvents({ events }, words).map((found) => found.event.id).join("");
+  assert.deepEqual([ids("hag"), ids("ez"), ids("LIRNE"), ids("Lirnë's"), ids("strahd", "hag"), ids("ave"), ids("a.b"), ids("(")], ["b", "a", "a", "a", "bc", "", "", ""]);
+  assert.deepEqual([ids(), ids("  ", "")], ["", ""]);
+  const [{ before, match, after }] = findEvents({ events }, ["strahd"]);
+  assert.equal(match, "Strahd");
+  assert.ok(before.startsWith("…") && before.length === 61 && after.endsWith("…") && after.length === 101);
+  assert.deepEqual(findEvents({ events }, ["hag"])[0], { event: events[0], before: "Two ", match: "Hag", after: "s & a raven." });
+});
+
+test("tags several events at once, once each, spelled as the tag already is", () => {
+  const timeline = { events: [{ id: "a", tags: ["Ireena"] }, { id: "b", tags: ["Vallaki"] }, { id: "c" }, { id: "d", tags: [] }] };
+  assert.deepEqual(addTags(timeline, ["a", "b", "c"], ["ireena", "New"]).events.map((e) => e.tags), [["Ireena", "New"], ["Vallaki", "Ireena", "New"], ["Ireena", "New"], []]);
+  assert.deepEqual(timeline.events[1].tags, ["Vallaki"]);
 });

@@ -350,7 +350,9 @@
         "Text": "Write what happened.",
         "Words": "Write the words to show for the date.",
         "Calendar": "Days in a moon and moons in a year must be whole numbers from 1 to 1000.",
-        "Phase": "Each moon phase needs a first and last day from 1 to {days}."
+        "Phase": "Each moon phase needs a first and last day from 1 to {days}.",
+        "Tag": "Write the tag to add.",
+        "NoneChosen": "Tick at least one event."
       },
       "ReportTitle": "Timeline Made",
       "ReportCount": "{count} events added.",
@@ -364,7 +366,19 @@
         "leftover": "this text isn't in a list, so it was left out.",
         "undated": "this event has no date.",
         "secret": "this was in a secret block, so it was left out."
-      }
+      },
+      "Find": "Find and Tag",
+      "FindTags": "Tag to add",
+      "FindWords": "Words to look for (comma-separated)",
+      "FindWordsExample": "e.g. Ezmerelda, Ez",
+      "FindWordsHint": "Leave this empty to look for the tag itself. Beginnings of words count, so \"hag\" also finds \"hags\".",
+      "FindCount": "{count} found.",
+      "FindAlready": "{count} already tagged.",
+      "CheckAll": "Tick all",
+      "CheckNone": "Untick all",
+      "FindTag": "Tag Ticked Events",
+      "Done": "Done",
+      "FindDone": "{count} tagged with {tags}. Do another, or click Done."
     }
   }
 }

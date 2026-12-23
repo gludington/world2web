@@ -6,13 +6,16 @@
  */
 import {
   DEFAULT_CALENDAR,
+  addTags,
   calendarDate,
   changeCalendar,
   dateName,
   dayNumber,
   emptyTimeline,
   eventBeside,
+  findEvents,
   findToday,
+  hasTags,
   importTimeline,
   moveEvent,
   phaseOn,
@@ -124,12 +127,14 @@ function toolbar(page, timeline) {
   const today = dateName(dayNumber(timeline.today, timeline.calendar), timeline.calendar);
   bar.innerHTML = `
     <button type="button" data-act="add">${icon("fa-plus")} ${t("Add")}</button>
+    <button type="button" data-act="find">${icon("fa-tags")} ${t("Find")}</button>
     <button type="button" data-act="settings">${icon("fa-gear")} ${t("Settings")}</button>
     <span class="w2w-timeline-today">${t("TodayIs", { date: esc(today) })}</span>
     <button type="button" data-act="next-day">${icon("fa-forward-step")} ${t("NextDay")}</button>`;
   bar.addEventListener("click", (event) => {
     const act = event.target.closest("[data-act]")?.dataset.act;
     if (act === "add") openEventDialog(page);
+    if (act === "find") openFindDialog(page);
     if (act === "settings") openSettingsDialog(page);
     if (act === "next-day") changeTimeline(page, (current) => withToday(current, 1));
   });
@@ -194,7 +199,7 @@ function decorateView(root, page, timeline) {
  * @returns {Promise<object|string|null>} What `read` made of the form if saved; otherwise the
  *   button's action, or null if closed.
  */
-async function ask({ id, title, content, wire, read, buttons = [], width = 560, save = "WORLD2WEB.Dialog.Save" }) {
+async function ask({ id, title, content, wire, read, buttons = [], width = 560, save = "WORLD2WEB.Dialog.Save", cancel = "WORLD2WEB.Dialog.Cancel" }) {
   const hookId = Hooks.on("renderDialogV2", (app, element) => {
     if (app.id !== id) return;
     Hooks.off("renderDialogV2", hookId);
@@ -209,7 +214,7 @@ async function ask({ id, title, content, wire, read, buttons = [], width = 560, 
       buttons: [
         { action: "save", label: save, icon: "fa-solid fa-check", default: true, callback: (event, button) => read(button.form) },
         ...buttons,
-        { action: "cancel", label: "WORLD2WEB.Dialog.Cancel", icon: "fa-solid fa-xmark" },
+        { action: "cancel", label: cancel, icon: "fa-solid fa-xmark" },
       ],
       rejectClose: false,
     });
@@ -352,6 +357,92 @@ async function openEventDialog(page, existing = null) {
         gmOnly: draft.gmOnly,
       };
       return changeTimeline(page, (current) => putEvent(current, event));
+    }
+  }
+}
+
+/**
+ * Finds every event that mentions a name and tags the ones left ticked. Stays open afterwards, since
+ * there's usually another name to do.
+ */
+async function openFindDialog(page) {
+  let draft = { tags: "", words: "" };
+  let notice = "";
+
+  const wire = (root) => {
+    const form = root.querySelector("form");
+    const { tags, words } = form.elements;
+    const list = form.querySelector(".w2w-timeline-found");
+    const update = () => {
+      words.placeholder = tags.value.trim() || t("FindWordsExample");
+      const timeline = getTimeline(page);
+      const now = dayNumber(timeline.today, timeline.calendar);
+      const wanted = splitTags(tags.value);
+      const matches = findEvents(timeline, splitTags(words.value || tags.value));
+      const untagged = matches.filter(({ event }) => !wanted.length || !hasTags(event, wanted));
+      form.querySelector(".w2w-timeline-count").textContent = !(words.value || tags.value).trim()
+        ? ""
+        : t("FindCount", { count: untagged.length }) + (untagged.length < matches.length ? ` ${t("FindAlready", { count: matches.length - untagged.length })}` : "");
+      list.innerHTML = untagged
+        .map(({ event, before, match, after }) => `
+          <label class="checkbox"><input type="checkbox" value="${esc(event.id)}" checked>
+            <span><strong>${esc(event.words || relativeName(event, now, timeline.calendar))}</strong>
+              ${esc(before)}<mark>${esc(match)}</mark>${esc(after)}</span></label>`)
+        .join("");
+    };
+    for (const input of [tags, words]) {
+      input.addEventListener("input", update);
+      // Enter would tag everything before anyone has looked through it.
+      input.addEventListener("keydown", (event) => event.key === "Enter" && event.preventDefault());
+    }
+    form.addEventListener("click", (event) => {
+      const tag = event.target.closest("[data-tag]")?.dataset.tag;
+      if (tag) tags.value = tag;
+      const all = event.target.closest("[data-check]")?.dataset.check;
+      if (all) for (const box of list.querySelectorAll("input")) box.checked = all === "all";
+      if (tag) update();
+    });
+    update();
+    tags.focus();
+  };
+
+  for (;;) {
+    const known = timelineTags(getTimeline(page));
+    const result = await ask({
+      id: "world2web-timeline-find",
+      title: t("Find"),
+      width: 680,
+      save: "WORLD2WEB.Timeline.FindTag",
+      cancel: "WORLD2WEB.Timeline.Done",
+      wire,
+      read: (form) => ({
+        tags: form.elements.tags.value,
+        words: form.elements.words.value,
+        ids: [...form.querySelectorAll(".w2w-timeline-found input:checked")].map((box) => box.value),
+      }),
+      content: `
+        ${notice}
+        <label>${t("FindTags")}<input type="text" name="tags" value="${esc(draft.tags)}" autocomplete="off"></label>
+        ${known.length ? `<div class="w2w-timeline-known">${known.map((tag) => `<button type="button" data-tag="${esc(tag)}">${esc(tag)}</button>`).join("")}</div>` : ""}
+        <label>${t("FindWords")}<input type="text" name="words" value="${esc(draft.words)}" autocomplete="off"></label>
+        <p class="hint">${t("FindWordsHint")}</p>
+        <div class="w2w-timeline-bar">
+          <strong class="w2w-timeline-count" aria-live="polite"></strong>
+          <button type="button" data-check="all">${t("CheckAll")}</button>
+          <button type="button" data-check="none">${t("CheckNone")}</button>
+        </div>
+        <div class="w2w-timeline-found"></div>`,
+    });
+    if (!isAnswer(result)) return;
+
+    const tags = splitTags(result.tags);
+    draft = result;
+    if (!tags.length) notice = errorHtml(t("Problem.Tag"));
+    else if (!result.ids.length) notice = errorHtml(t("Problem.NoneChosen"));
+    else {
+      await changeTimeline(page, (current) => addTags(current, result.ids, tags));
+      notice = `<p class="notification info">${t("FindDone", { count: result.ids.length, tags: esc(tags.join(", ")) })}</p>`;
+      draft = { tags: "", words: "" };
     }
   }
 }
