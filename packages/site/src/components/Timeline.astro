@@ -30,17 +30,23 @@ const sortedTags = [...tags].sort(([, a], [, b]) => a.name.localeCompare(b.name)
   {timeline.intro && <div class="prose" set:html={resolve(timeline.intro)} />}
 
   {sortedTags.length > 0 && (
-    <div class="filter" role="group" aria-label="Show events about" data-filter data-pagefind-ignore hidden>
-      <button type="button" data-tag="" aria-pressed="true">All</button>
-      {sortedTags.map(([slug, { name, count }]) => (
-        <button type="button" data-tag={slug} aria-pressed="false">{name} <span class="count">{count}</span></button>
-      ))}
-    </div>
+    <section class="panel filter" data-filter data-pagefind-ignore hidden>
+      <h2 class="panel-title">Tags</h2>
+      <div class="tag-container" role="group" aria-label="Show only events tagged">
+        <button type="button" class="tag-item" data-tag="" aria-pressed="true"><span class="tag-name">All</span></button>
+        {sortedTags.map(([slug, { name, count }]) => (
+          <button type="button" class="tag-item" data-tag={slug} aria-pressed="false">
+            <span class="tag-name">{name}</span>
+            <span class="tag-count">({count})</span>
+          </button>
+        ))}
+      </div>
+    </section>
   )}
 
   {timeline.eras.map((era) => (
     <section data-group>
-      {era.title && <h2>{era.title}</h2>}
+      {era.title && <h2 class="era">{era.title}</h2>}
       {era.dates.map((date) => (
         <section class="date" data-group>
           <h3>{date.label}</h3>
@@ -119,46 +125,18 @@ const sortedTags = [...tags].sort(([, a], [, b]) => a.name.localeCompare(b.name)
   }
 
   .filter {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
     margin-bottom: 2rem;
     scroll-margin-top: 1rem;
   }
 
-  .filter button {
-    font: inherit;
-    padding: 0.35rem 0.8rem;
-    color: var(--color-text-main);
-    background: var(--color-card-bg);
-    border: 1px solid var(--color-border);
-    border-radius: var(--card-radius);
-    cursor: pointer;
-  }
-
-  .filter button:hover {
-    border-color: var(--color-accent);
-  }
-
-  .filter button[aria-pressed="true"] {
-    color: var(--color-bg);
-    background: var(--color-text-main);
-    border-color: var(--color-text-main);
-  }
-
-  .count {
-    opacity: 0.75;
-    font-size: 0.85em;
-  }
-
-  h2,
+  .era,
   h3 {
     font-family: var(--color-font-heading);
     line-height: 1.2;
     margin: 0;
   }
 
-  h2 {
+  .era {
     font-size: 1.9rem;
     color: var(--color-accent);
     padding-bottom: 0.4rem;

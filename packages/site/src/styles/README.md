@@ -90,7 +90,7 @@ for how one gets selected.
 | `.entry-list`, `.entry`, `.entry-title` | A list of linked items inside a panel (or a full-page listing, e.g. `worlds/index.astro`) | `base.css` (colors/type) + `ContentPanel.astro` (layout) |
 | `.meta` | Secondary line under a title (author, date) | `base.css` |
 | `.avatar` | Small square (by default) author portrait, 24px | `base.css`. `.avatar-lg` (64px, the author archive page's larger variant) is defined locally in that page instead, per the component/page-local-styling pattern above |
-| `.tag-container`, `.tag-item`, `.tag-name`, `.tag-count` | Tag cloud pills (replaces the old `.tag`/`.tag-cloud`/`.tag-count` names) | `base.css` + `TagCloud.astro`'s own `<style>` (both define overlapping rules — the component's scoped rules win within it) |
+| `.tag-container`, `.tag-item`, `.tag-name`, `.tag-count` | Tags in a tag cloud, and in a timeline's filter (replaces the old `.tag`/`.tag-cloud`/`.tag-count` names) | `base.css` |
 | `.pagination`, `.pagination-status`, `.disabled` | Prev/status/next row, now also has a dedicated `Pagination.astro` component (not yet used everywhere — the author archive page still hand-rolls its own `nav.pagination` markup) | `base.css` (colors/type) + `Pagination.astro` (grid layout) where used |
 | `.empty-state` | Muted "nothing here yet" message, now a bordered/backgrounded card rather than plain italic text | `base.css` |
 | `.article-header`, `.article-title` | Single-post page's title block (distinct from `.panel-title`/generic `h1`) | `base.css`, in `[slug]/index.astro` |

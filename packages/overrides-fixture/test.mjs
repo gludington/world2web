@@ -94,7 +94,7 @@ test("a world with no arrangement keeps the standard home page", () => {
 test("a timeline page shows its events by date, with a tag filter", () => {
   const html = page("test/journals/chronicle/timeline/index.html");
   assertInOrder(html, ["What has happened so far.", ">340s<", ">Act I<", ">2 Days Ago<", "Tenth Moon 6th Day · Full Moon · Harvest Feast", ">Tomorrow<", "Deadline"]);
-  assert.match(html, /<button[^>]*data-tag="elves"[^>]*>Elves <span[^>]*>2</);
+  assert.match(html, /<button[^>]*data-tag="elves"[^>]*>\s*<span[^>]*>Elves<\/span>\s*<span[^>]*>\(2\)</);
   assert.match(html, /<li id="bell"[^>]*data-tags="the-bell elves"/);
   assert.match(html, /<a href="\/test\/journals\/log\/first-post\/">the first post<\/a>/);
   assert.doesNotMatch(html, /Older sites show this/);
