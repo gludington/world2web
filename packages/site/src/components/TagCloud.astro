@@ -1,7 +1,7 @@
 ---
 import type { CollectionEntry } from "astro:content";
 import { tagRoute } from "../lib/routes";
-import { slugifyTag } from "../lib/tags";
+import { tagCount, tagsInPost } from "../lib/tags";
 
 // Every tag that currently has at least one post within whatever scope the
 // caller hands in -- "active" in the sense that its /<world>/tags/<tag>/
@@ -27,13 +27,13 @@ const { posts, title = "Tags" } = Astro.props;
 
 const tags = new Map<string, TagEntry>();
 for (const post of posts) {
-  for (const tagName of post.data.tags) {
-    const tagSlug = slugifyTag(tagName);
+  for (const tag of tagsInPost(post)) {
+    const { slug: tagSlug, name: tagName } = tag;
     const key = `${post.data.world}/${tagSlug}`;
     if (!tags.has(key)) {
       tags.set(key, { name: tagName, world: post.data.world, tagSlug, count: 0 });
     }
-    tags.get(key)!.count += 1;
+    tags.get(key)!.count += tagCount(tag);
   }
 }
 
@@ -59,48 +59,5 @@ const sortedTags = Array.from(tags.values()).sort((a, b) => a.name.localeCompare
   .panel {
     display: flex;
     flex-direction: column;
-  }
-
-  .tag-container {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem 0.75rem; /* Tight margins mimic classic glossary indexes */
-    margin: 0;
-    padding: 0;
-  }
-
-  .tag-item {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    text-decoration: none;
-    font-size: 0.95rem;
-    line-height: 1.3;
-    padding: 0.15rem 0.4rem;
-    white-space: nowrap;
-    
-    /* Variable links map directly back to your design system theme tokens */
-    color: var(--color-text-main);
-    border: 1px solid transparent;
-    transition: all 0.15s ease;
-  }
-
-  /* Specific typography styling for the text and numerical value count */
-  .tag-name {
-    font-family: var(--color-font-body);
-    font-weight: 600;
-  }
-
-  .tag-count {
-    font-family: var(--color-font-body);
-    color: var(--color-text-muted);
-    font-size: 0.85em;
-  }
-
-  /* --- Interactive Default Theme States --- */
-  .tag-item:hover {
-    color: var(--color-accent);
-    background-color: var(--color-card-bg);
-    border-color: var(--color-border);
   }
 </style>

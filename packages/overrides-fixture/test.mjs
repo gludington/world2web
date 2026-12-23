@@ -90,3 +90,23 @@ test("a world with no arrangement keeps the standard home page", () => {
   assertInOrder(html, [">Recent Posts<", ">Browse<", ">Authors<"]);
   assert.match(html, /<div class="world-home"/);
 });
+
+test("a timeline page shows its events by date, with a tag filter", () => {
+  const html = page("test/journals/chronicle/timeline/index.html");
+  assertInOrder(html, ["What has happened so far.", ">340s<", ">Act I<", ">2 Days Ago<", "Tenth Moon 6th Day · Full Moon · Harvest Feast", ">Tomorrow<", "Deadline"]);
+  assert.match(html, /<button[^>]*data-tag="elves"[^>]*>\s*<span[^>]*>Elves<\/span>\s*<span[^>]*>\(2\)</);
+  assert.match(html, /<li id="bell"[^>]*data-tags="the-bell elves"/);
+  assert.match(html, /<a href="\/test\/journals\/log\/first-post\/">the first post<\/a>/);
+  assert.doesNotMatch(html, /Older sites show this/);
+  assert.match(html, /data-several/);
+  assert.match(html, /data-match="all"/);
+});
+
+test("events' tags reach the tag cloud and tag pages, listed under their timeline", () => {
+  const cloud = page("test/journals/index.html");
+  assert.match(cloud, /href="\/test\/tags\/elves\/"[^>]*>\s*<span[^>]*>Elves<\/span>\s*<span[^>]*>\(2\)/);
+  const elves = page("test/tags/elves/index.html");
+  assert.match(elves, /href="\/test\/journals\/chronicle\/timeline\/\?tag=elves"/);
+  assertInOrder(elves, ["(2)", 'timeline/#war"', ">340s<", "The war of the elves.", 'timeline/#bell"', "The bell rings in the first post."]);
+  assert.match(page("test/tags/the-bell/index.html"), /#bell"/);
+});

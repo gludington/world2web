@@ -187,6 +187,43 @@ h1 {
   padding: 0;
 }
 
+/* One tag in a tag cloud, or in a timeline's filter, where it's a button. */
+.tag-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.15rem 0.4rem;
+  font-family: var(--color-font-body);
+  font-size: 0.95rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-decoration: none;
+  color: var(--color-text-main);
+  background: none;
+  border: 1px solid transparent;
+  transition: all 0.15s ease;
+}
+
+button.tag-item {
+  cursor: pointer;
+}
+
+.tag-name {
+  font-weight: 600;
+}
+
+.tag-count {
+  color: var(--color-text-muted);
+  font-size: 0.85em;
+}
+
+.tag-item:hover,
+.tag-item[aria-pressed="true"] {
+  color: var(--color-accent);
+  background-color: var(--color-card-bg);
+  border-color: var(--color-border);
+}
+
 .empty-state {
   padding: 2.5rem;
   background-color: var(--color-card-bg);

@@ -10,6 +10,8 @@ interface Item {
   subLabels?: string[];
   dateLabel?: string;
   frontImage?: string;
+  /** Parts of the page to link to beneath it. `html` is text only, already escaped. */
+  parts?: { href: string; label: string; html: string }[];
 }
 
 interface Props {
@@ -52,6 +54,14 @@ const { title, items, look = "list" } = Astro.props;
               {/* 4. If it contains a publishing date stamp */}
               {item.dateLabel && <> · <time>{item.dateLabel}</time></>}
             </div>
+
+            {item.parts && item.parts.length > 0 && (
+              <ul class="entry-parts">
+                {item.parts.map((part) => (
+                  <li><a href={part.href}>{part.label}</a> <span set:html={part.html} /></li>
+                ))}
+              </ul>
+            )}
           </div>
         </li>
       ))}
@@ -96,6 +106,22 @@ const { title, items, look = "list" } = Astro.props;
     flex-direction: column;
     gap: 0.2rem;
     min-width: 0;
+  }
+
+  .entry-parts {
+    list-style: none;
+    margin: 0.6rem 0 0;
+    padding: 0 0 0 1rem;
+    border-left: 2px solid var(--color-border);
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    line-height: 1.5;
+  }
+
+  .entry-parts a {
+    font-weight: 600;
+    margin-right: 0.35rem;
   }
 
   .entry-title {

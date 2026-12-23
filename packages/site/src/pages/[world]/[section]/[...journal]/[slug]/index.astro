@@ -3,11 +3,12 @@ import Layout from "../../../../../layouts/Layout.astro";
 import { getSiteConfig } from "../../../../../lib/config";
 import { getPublishedPosts } from "../../../../../lib/posts";
 import { postRoute, journalRoute, authorRoute, tagRoute, rootCrumbs, formatDate } from "../../../../../lib/routes";
-import { slugifyTag } from "../../../../../lib/tags";
+import { slugifyTag, tagsInPost } from "../../../../../lib/tags";
 import { sortPostsForJournal } from "../../../../../lib/sections";
 import { buildContentLinkMap, resolveContentLinks } from "../../../../../lib/relationships";
 import Breadcrumbs from "../../../../../components/Breadcrumbs.astro";
 import PostExtras from "../../../../../components/PostExtras.astro";
+import Timeline from "../../../../../components/Timeline.astro";
 import type { CollectionEntry } from "astro:content";
 
 const siteName = getSiteConfig().siteName;
@@ -91,6 +92,7 @@ const crumbs = rootCrumbs(post.data).concat([
   <article data-pagefind-body>
     <span hidden data-pagefind-filter={`journal:${post.data.journalTitle}`} />
     <span hidden data-pagefind-filter={`world:${post.data.world}`} />
+    {tagsInPost(post).filter((tag) => !tag.onPost).map((tag) => <span hidden data-pagefind-filter={`tags:${tag.name}`} />)}
 
     {post.data.frontImage && (
       <img class="article-front-image" src={post.data.frontImage} alt="" data-pagefind-meta="image" />
@@ -126,7 +128,9 @@ const crumbs = rootCrumbs(post.data).concat([
     </header>
 
     <!-- 3. The Protective HTML Prose Engine Container -->
-    <section class="prose" set:html={processedHtml} />
+    {post.data.timeline
+      ? <Timeline timeline={post.data.timeline} world={post.data.world} uuidToTarget={uuidToTarget} />
+      : <section class="prose" set:html={processedHtml} />}
   </article>
 
   <!-- Outside the indexed <article> above -- nav chrome, not unique

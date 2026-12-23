@@ -5,7 +5,8 @@ import Layout from "../../../../layouts/Layout.astro";
 import { getSiteConfig } from "../../../../lib/config";
 import { getPublishedPosts } from "../../../../lib/posts";
 import { postRoute, authorRoute, journalRoute, formatDate } from "../../../../lib/routes";
-import { slugifyTag } from "../../../../lib/tags";
+import { tagCount, tagsInPost, type PostTag } from "../../../../lib/tags";
+import { buildContentLinkMap, resolveContentLinks } from "../../../../lib/relationships";
 import Breadcrumbs from "../../../../components/Breadcrumbs.astro";
 import ContentPanel from "../../../../components/ContentPanel.astro";
 import Pagination from "../../../../components/Pagination.astro";
@@ -14,7 +15,7 @@ const siteName = getSiteConfig().siteName;
 
 // Every post tagged with a given tag, within one world. Tags aren't
 // pre-slugged in frontmatter (they're a freeform list, unlike
-// journalSlug/authorSlug) so slugifyTag() is applied here and, identically, on
+// journalSlug/authorSlug) so slugifyTag() is applied (in tagsInPost()) and, identically, on
 // each post page's tag links -- see lib/tags.ts. A post can carry more than
 // one tag, so unlike the journal/author archives, one post fans out into
 // multiple groups here.
@@ -22,43 +23,68 @@ interface TagInfo {
   world: string;
   tagSlug: string;
   name: string;
+  count: number;
+}
+
+// A post is listed once, however many of its events (on a timeline page) have
+// the tag; those are listed under it.
+interface TaggedPost {
+  post: CollectionEntry<"posts">;
+  tag: PostTag;
 }
 
 export async function getStaticPaths({ paginate }: GetStaticPathsOptions) {
   const PAGE_SIZE = 10;
   const posts = await getPublishedPosts();
-  const groups = new Map<string, { tag: TagInfo; posts: CollectionEntry<"posts">[] }>();
+  const groups = new Map<string, { tag: TagInfo; posts: TaggedPost[] }>();
 
   for (const post of posts) {
-    for (const tagName of post.data.tags) {
-      const key = `${post.data.world}/${slugifyTag(tagName)}`;
+    for (const tag of tagsInPost(post)) {
+      const key = `${post.data.world}/${tag.slug}`;
       if (!groups.has(key)) {
         groups.set(key, {
-          tag: { world: post.data.world, tagSlug: slugifyTag(tagName), name: tagName },
+          tag: { world: post.data.world, tagSlug: tag.slug, name: tag.name, count: 0 },
           posts: [],
         });
       }
-      groups.get(key)!.posts.push(post);
+      const group = groups.get(key)!;
+      group.posts.push({ post, tag });
+      group.tag.count += tagCount(tag);
     }
   }
 
+  const uuidToTarget = buildContentLinkMap(posts);
+
   return Array.from(groups.values()).flatMap(({ tag, posts: tagPosts }) => {
-    const sorted = tagPosts.sort((a, b) => b.data.publishedAt - a.data.publishedAt);
+    const sorted = tagPosts.sort((a, b) => b.post.data.publishedAt - a.post.data.publishedAt);
     return paginate(sorted, {
       params: { world: tag.world, tag: tag.tagSlug },
-      props: { tag },
+      props: { tag, uuidToTarget },
       pageSize: PAGE_SIZE,
     });
   });
 }
 
-const { tag } = Astro.props as { tag: TagInfo };
-const { page } = Astro.props as { page: Page<CollectionEntry<"posts">> };
+const { tag, uuidToTarget } = Astro.props as { tag: TagInfo; uuidToTarget: ReturnType<typeof buildContentLinkMap> };
+const { page } = Astro.props as { page: Page<TaggedPost> };
+
+/** The start of an event's text, as HTML with no tags in it. */
+function excerpt(html: string, world: string): string {
+  const text = resolveContentLinks(html, world, uuidToTarget)
+    .replace(/<[^>]*>/g, " ").replace(/</g, "&lt;").replace(/\s+/g, " ").replace(/ ([.,;:!?)])/g, "$1").trim();
+  return text.length <= 160 ? text : `${text.slice(0, 160).replace(/\s+\S*$/, "")}…`;
+}
 
 // Map data arrays cleanly without touching your original data objects above
-const taggedItems = page.data.map((post) => ({
+const taggedItems = page.data.map(({ post, tag: inPost }) => ({
   title: post.data.title,
-  href: postRoute(post.data),
+  // Tagged only through its events: open the timeline showing just those.
+  href: postRoute(post.data) + (inPost.onPost ? "" : `?tag=${inPost.slug}`),
+  parts: inPost.events.map(({ id, html, dateLabel }) => ({
+    href: `${postRoute(post.data)}#${id}`,
+    label: dateLabel,
+    html: excerpt(html, post.data.world),
+  })),
   authorName: post.data.author.name,
   authorHref: authorRoute(post.data),
   authorImage: post.data.author.image,
@@ -71,7 +97,7 @@ const taggedItems = page.data.map((post) => ({
 <Layout title={`Tag: ${tag.name}`}>
   <Breadcrumbs siteName={siteName} crumbs={[]} currentLabel={tag.name}/>
   
-  <h1>{tag.name} <span class="header-count">({page.total})</span></h1>
+  <h1>{tag.name} <span class="header-count">({tag.count})</span></h1>
   
   <ContentPanel title="" items={taggedItems} />
 

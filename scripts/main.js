@@ -18,6 +18,7 @@ import { scopedDeletionUuids } from "./ownership.js";
 import { openHomeBuilderDialog } from "./home-builder.js";
 import { cleanHomeLayout, standardHomeLayout } from "./home-layout.js";
 import { createDeletionTracker } from "./deletions.js";
+import { registerTimelines } from "./timeline-editor.js";
 
 const MODULE_ID = "world2web";
 const I18N_NS = "WORLD2WEB";
@@ -95,6 +96,8 @@ const COLOR_IN_PROGRESS = "#6b7280";
 
 Hooks.once("init", () => {
   console.log(`${MODULE_ID} | init`);
+
+  registerTimelines({ t, escapeHtml, openDialog });
 
   game.settings.register(MODULE_ID, "enableDevMode", {
     name: "WORLD2WEB.Settings.EnableDevMode.Name",

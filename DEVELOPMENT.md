@@ -491,6 +491,32 @@ actor). If dropping an Actor ever does nothing, check the console for a JSON-par
 `event.dataTransfer` (a
 different payload shape than expected) before assuming the listener itself never fired.
 
+## Timelines
+
+A timeline is an ordinary text page with `flags.world2web.timeline` (dated events, today's date,
+the calendar, sections, moon phases, notes on days, an introduction) and its own sheet,
+`world2web.TimelineSheet`, set through Foundry's `flags.core.sheetClass`. Every change rewrites the
+page's text from the flag, so without the module the page falls back to the standard sheet and
+still reads normally. The flag is what's published; text changed in another editor gets a warning.
+
+- `scripts/timeline.js`: pure functions. Day numbers, wording ("3 Days Ago"), sorting, changes, and
+  `importTimeline()`, which reads an ordinary page (top headings are sections, the ones below them
+  dates, bullets events) and reports whatever needs checking.
+- `scripts/timeline-editor.js`: the sheet and dialogs. "Timeline" is added to the types in
+  Foundry's Add Page window, though it isn't a real page type. "Make a Timeline" is in a page's right-click
+  menu in the journal's page list, and in the page editor's title bar.
+- A timeline's "today" and calendar are its own, unconnected to `game.time` or a system's calendar.
+  Wording should say "the timeline's date", never "the game's date".
+- "Find and Tag" (`findEvents()`, `addTags()`) tags every event mentioning a name in one go.
+- GM-only events are Foundry secret blocks in the page's text and are never published. Importing a
+  secret block keeps its events GM only.
+- The site gets the timeline already sorted and worded, in the post's `timeline` frontmatter
+  (`packages/site/src/content.config.ts`, shown by `components/Timeline.astro`). The post's body has
+  the same as plain HTML, for sites on an older version.
+- The tag filter's choice is in the page address: `?tag=a&tag=b`, plus `&match=all` for events with
+  every tag rather than any. Shift-click, or "Select several" on a
+  touchscreen, adds and removes tags.
+
 ## Testing
 
 `scripts/collector.js` only touches Foundry globals (`game`, `CONST`), so it's directly testable

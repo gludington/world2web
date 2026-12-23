@@ -13,27 +13,27 @@ where the pages are edited and published; these files are the source you paste i
 | `4-publishing-a-page.html` | Publishing A Page | `Vq11kS2FukvL4GAH` |
 | `5-publishing.html` | Publishing! | `RCsd666cT4PHmxUS` |
 | `6-site-settings-and-players.html` | Site Settings & Players | `uP9eDgJokq6sPgfi` |
-| `7-troubleshooting.html` | Troubleshooting | `iG9Rmy0Kci8odneA` |
+| `7-timelines.html` | Timelines | `tL7mQw2xVb9KdRzE` |
+| `8-troubleshooting.html` | Troubleshooting | `iG9Rmy0Kci8odneA` |
 
 ## Updating the docs
 
 1. In the `docs` world, open the documentation journal. For each page, edit it, switch the editor
    to **Source HTML** (the `</>` button), and replace the contents with the matching file.
-2. Pages 6 and 7 are new: create them after "Publishing!", in that order.
-3. Links between pages use the **relative** form `@UUID[.<id>]` (a dot, then the target page's
+2. Links between pages use the **relative** form `@UUID[.<id>]` (a dot, then the target page's
    ID, from the table above). For a new page, add its ID to the table once Foundry has created it. Only that form works both in the
    world and in the compendium copy; the module expands it to a full link when publishing.
    Write it as `@UUID[.YJgINFmlwzaLHjbo]{Module Setup}`, just the target page's ID after the
    dot. **Not** `@UUID[.JournalEntryPage.YJgINFmlwzaLHjbo]`: Foundry reads that as something inside
    the current page, so it shows as a broken link. Links only work in view mode, not while editing.
-4. Retake any screenshots whose UI has changed (they live in `assets/`, referenced as
+3. Retake any screenshots whose UI has changed (they live in `assets/`, referenced as
    `modules/world2web/assets/<file>`).
-5. In the journal's Publishing Settings: **Author name override** "World2Web", **Post order**
+4. In the journal's Publishing Settings: **Author name override** "World2Web", **Post order**
    Manual. In Configure Settings → **Arrange Home Page**: **Feature a Journal**, and choose it.
-6. Publish the pages, **Publish to Web**, and check the docs site.
-7. Unlock the compendium, export the journal into it (overwriting the existing entry, keeping
+5. Publish the pages, **Publish to Web**, and check the docs site.
+6. Unlock the compendium, export the journal into it (overwriting the existing entry, keeping
    IDs), lock it again, and check that a link between pages works there.
-8. Close Foundry (it holds a lock on the pack files), then commit `packs/documentation` together
+7. Close Foundry (it holds a lock on the pack files), then commit `packs/documentation` together
    with any changes here and in `assets/`.
 
 ## Checks to run in Foundry before the 0.22.0 release

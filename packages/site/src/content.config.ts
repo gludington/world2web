@@ -9,6 +9,28 @@ import { glob } from "astro/loaders";
 // content model; see project memory.)
 const generateId = ({ entry }: { entry: string }) => entry.replace(/\.md$/, "");
 
+// Only on a timeline page: resolveTimeline()'s result in the Foundry module's
+// scripts/timeline.js, already sorted and worded. The post's body holds the
+// same timeline as ordinary HTML, for sites from before this field existed.
+const timelineSchema = z.object({
+  intro: z.string().default(""),
+  eras: z.array(z.object({
+    title: z.string(),
+    dates: z.array(z.object({
+      label: z.string(),
+      date: z.string().default(""),
+      phase: z.string().default(""),
+      note: z.string().default(""),
+      events: z.array(z.object({
+        id: z.string(),
+        html: z.string(),
+        tags: z.array(z.string()).default([]),
+        unwitnessed: z.boolean().default(false),
+      })),
+    })),
+  })),
+});
+
 const postSchema = z.object({
   foundryUuid: z.string(),
   world: z.string(),
@@ -80,6 +102,7 @@ const postSchema = z.object({
   // never getCollection("posts") directly, or a tombstoned post will
   // still render.
   unpublished: z.boolean(),
+  timeline: timelineSchema.optional(),
 });
 
 export const collections = {

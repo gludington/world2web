@@ -131,6 +131,7 @@ function postFrontmatter(worldSlug, journal, post) {
     authorSlug: post._authorSlug,
     tags: post.tags ?? [],
     frontImage: post.frontImage ?? "",
+    ...(post.timeline && { timeline: post.timeline }),
     // This journal's own post-archive order ("manual"/"newest"/"oldest") --
     // every other listing site-wide (recent posts, author/tag archives)
     // always shows newest-published-first regardless of this value.
@@ -174,6 +175,7 @@ function stripUnpublishedContent(frontmatter) {
     ...frontmatter,
     author: frontmatter.author ? { ...frontmatter.author, bio: "" } : frontmatter.author,
     frontImage: "",
+    timeline: undefined, // left out of the JSON
     unpublished: true,
   };
 }
