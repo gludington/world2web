@@ -19,6 +19,7 @@ const timelineSchema = z.object({
     dates: z.array(z.object({
       label: z.string(),
       date: z.string().default(""),
+      phase: z.string().default(""),
       note: z.string().default(""),
       events: z.array(z.object({
         id: z.string(),

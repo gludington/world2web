@@ -5,6 +5,7 @@
  *     today: { year: 735, moon: 11, day: 8 },
  *     intro: "<p>…</p>",
  *     eras: [{ title: "Act I", day: 247226 }],
+ *     phases: [{ name: "Full Moon", from: 1, to: 3 }],
  *     notes: [{ day: 247247, text: "Full Moon" }],
  *     events: [{ id, day, unit, words, html, tags, unwitnessed, gmOnly }] }
  *
@@ -23,6 +24,26 @@
 import { isUnrevealedSecret } from "./secrets.js";
 
 export const DEFAULT_CALENDAR = { daysPerMoon: 28, moonsPerYear: 12 };
+
+/** For the default calendar's 28-day moons: a moon begins full. */
+const DEFAULT_PHASES = [
+  { name: "Full Moon", from: 1, to: 3 },
+  { name: "Waning Half Moon", from: 8, to: 10 },
+  { name: "New Moon", from: 15, to: 17 },
+  { name: "Waxing Half Moon", from: 22, to: 24 },
+];
+
+/** The moon phases a new timeline starts with: none if its moons aren't the usual length. */
+export function phasesFor({ daysPerMoon }) {
+  return daysPerMoon === DEFAULT_CALENDAR.daysPerMoon ? DEFAULT_PHASES.map((phase) => ({ ...phase })) : [];
+}
+
+/** @returns {string} The moon's phase on a day, or "". A phase can run past the end of a moon (27 to 2). */
+export function phaseOn(number, { phases = [], calendar = DEFAULT_CALENDAR }) {
+  const { day } = calendarDate(number, calendar);
+  const phase = phases.find(({ from, to }) => (from <= to ? day >= from && day <= to : day >= from || day <= to));
+  return phase?.name ?? "";
+}
 
 const ORDINALS = [
   "first", "second", "third", "fourth", "fifth", "sixth", "seventh",
@@ -81,10 +102,10 @@ export function relativeName({ day, unit = "day" }, today, { daysPerMoon, moonsP
  * @param {object} timeline
  * @param {{includeGmOnly?: boolean}} [options] True only for the page's text in Foundry, where such
  *   events become secret blocks.
- * @returns {{intro: string, eras: {title: string, dates: {label: string, date: string, note: string,
+ * @returns {{intro: string, eras: {title: string, dates: {label: string, date: string, phase: string, note: string,
  *   events: {id: string, html: string, tags: string[], unwitnessed: boolean}[]}[]}[]}}
  */
-export function resolveTimeline({ calendar = DEFAULT_CALENDAR, today, intro = "", eras = [], notes = [], events = [] }, { includeGmOnly = false } = {}) {
+export function resolveTimeline({ calendar = DEFAULT_CALENDAR, today, intro = "", eras = [], phases = [], notes = [], events = [] }, { includeGmOnly = false } = {}) {
   const noteOn = new Map(notes.map(({ day, text }) => [day, text]));
   const now = dayNumber(today, calendar);
   const groups = new Map();
@@ -96,6 +117,7 @@ export function resolveTimeline({ calendar = DEFAULT_CALENDAR, today, intro = ""
         label: words || relativeName({ day, unit }, now, calendar),
         date: unit === "day" && !words ? dateName(day, calendar) : "",
         ...(unit === "day" && !words && { exactDay: day }),
+        phase: unit === "day" && !words ? phaseOn(day, { phases, calendar }) : "",
         note: unit === "day" && !words ? (noteOn.get(day) ?? "") : "",
         events: [],
       });
@@ -157,9 +179,9 @@ export function timelineToHtml({ intro, eras }) {
       return run[0].gmOnly ? secret(run[0].id, list) : list;
     });
   };
-  const date = ({ label, date: name, exactDay, note, events }) => {
+  const date = ({ label, date: name, exactDay, phase, note, events }) => {
     const heading = `<h2>${escapeHtml(label)}</h2>` +
-      (name ? `<h4 data-w2w-day="${exactDay}">${escapeHtml([name, note].filter(Boolean).join(" - "))}</h4>` : "");
+      (name ? `<h4 data-w2w-day="${exactDay}">${escapeHtml([name, phase, note].filter(Boolean).join(" - "))}</h4>` : "");
     if (!note && events.length && events.every((event) => event.gmOnly)) {
       return secret(events[0].id, heading + `<ul>${events.map(item).join("")}</ul>`);
     }
@@ -230,7 +252,7 @@ export function timelineTags({ events }) {
 
 /** A new, empty timeline. */
 export function emptyTimeline({ calendar = DEFAULT_CALENDAR, today, intro = "" }) {
-  return { calendar, today, intro, eras: [], notes: [], events: [] };
+  return { calendar, today, intro, eras: [], phases: phasesFor(calendar), notes: [], events: [] };
 }
 
 // --- Import ------------------------------------------------------------------
@@ -366,16 +388,17 @@ export function findToday(html) {
  *
  * @param {string} html
  * @param {{calendar?: typeof DEFAULT_CALENDAR, year: number, today?: {moon: number, day: number},
- *   newId?: (index: number) => string}} options `year` is the current year. `today` is found on the
- *   page (the calendar date under "Today") if not given.
+ *   phases?: {name: string, from: number, to: number}[], newId?: (index: number) => string}} options `year` is the current year. `today` is found on the
+ *   page (the calendar date under "Today") if not given. A moon phase written beside a date is
+ *   left out if `phases` already gives it.
  * @returns {{timeline: object, problems: {text: string, reason: "guess"|"unknown"|"mismatch"|"leftover"|"undated"|"secret"}[]}}
  *   Everything that needs a person to check it is in `problems`; no text is ever dropped silently.
  */
-export function importTimeline(html, { calendar = DEFAULT_CALENDAR, year, today, newId = (i) => `event-${i + 1}` }) {
+export function importTimeline(html, { calendar = DEFAULT_CALENDAR, year, today, phases = phasesFor(calendar), newId = (i) => `event-${i + 1}` }) {
   const parts = [...blocks(html)].filter((part) => plainText(part.html) || /<img\b/i.test(part.html));
   today ??= findToday(html);
   if (!today) throw new Error("No calendar date under a \"Today\" heading");
-  const timeline = { calendar, today: { year, moon: today.moon, day: today.day }, intro: "", eras: [], notes: [], events: [] };
+  const timeline = { calendar, today: { year, moon: today.moon, day: today.day }, intro: "", eras: [], phases, notes: [], events: [] };
   const now = dayNumber(timeline.today, calendar);
   const problems = [];
   if (!parts.some((part) => part.type !== "other")) return { timeline: { ...timeline, intro: html.trim() }, problems };
@@ -399,8 +422,10 @@ export function importTimeline(html, { calendar = DEFAULT_CALENDAR, year, today,
         if (when && !when.dated && when.day !== day) problems.push({ text: `${when.text} / ${text}`, reason: "mismatch" });
         when = { day, unit: "day", words: "", text, dated: true };
         // Notes and era titles are shown to everyone, so a secret one isn't carried over.
-        if (exact.note && part.secret) problems.push({ text, reason: "secret" });
-        else if (exact.note) timeline.notes.push({ day, text: exact.note });
+        const phase = phaseOn(day, timeline).toLowerCase();
+        const note = exact.note.split(" - ").filter((piece) => piece.trim().toLowerCase() !== phase).join(" - ");
+        if (note && part.secret) problems.push({ text, reason: "secret" });
+        else if (note) timeline.notes.push({ day, text: note });
       } else if (hasEras && part.level === top) {
         era = part.secret ? null : text;
         if (part.secret) problems.push({ text, reason: "secret" });

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   DEFAULT_CALENDAR, calendarDate, dateName, dayNumber, importTimeline, parseDateName, parseWhen,
-  relativeName, resolveTimeline, timelineToHtml, changeCalendar, eventBeside, moveEvent, putEvent, removeEvent, timelineTags, putNote,
+  relativeName, resolveTimeline, timelineToHtml, changeCalendar, eventBeside, moveEvent, putEvent, removeEvent, timelineTags, putNote, phaseOn, phasesFor,
 } from "./timeline.js";
 
 const today = { year: 735, moon: 11, day: 8 };
@@ -177,4 +177,34 @@ test("a day's note can be set, changed and removed", () => {
   assert.deepEqual(putNote(timeline, 2, "Feast").notes, [{ day: 2, text: "Feast" }, { day: 5, text: "Full Moon" }]);
   assert.deepEqual(putNote(timeline, 5, "New Moon").notes, [{ day: 5, text: "New Moon" }]);
   assert.deepEqual(putNote(timeline, 5, "").notes, []);
+});
+
+test("moon phases come from the day of the moon, beside any note", () => {
+  const on = (day, phases = phasesFor(DEFAULT_CALENDAR)) => phaseOn(dayNumber({ year: 735, moon: 10, day }), { phases });
+  assert.deepEqual([1, 3, 4, 7, 8, 10, 11, 15, 17, 18, 22, 24, 25, 28].map((day) => on(day)), [
+    "Full Moon", "Full Moon", "", "", "Waning Half Moon", "Waning Half Moon", "", "New Moon", "New Moon", "", "Waxing Half Moon", "Waxing Half Moon", "", "",
+  ]);
+  const wrapping = [{ name: "Dark", from: 27, to: 2 }];
+  assert.deepEqual([26, 27, 1, 2, 3].map((day) => on(day, wrapping)), ["", "Dark", "Dark", "Dark", ""]);
+  assert.deepEqual(phasesFor({ daysPerMoon: 30 }), []);
+
+  const day = dayNumber({ year: 735, moon: 10, day: 23 });
+  const timeline = { today, phases: phasesFor(DEFAULT_CALENDAR), notes: [{ day, text: "Feast" }], events: [{ id: "a", day, html: "" }, { id: "b", day, unit: "week", html: "" }] };
+  const [exact, rough] = resolveTimeline(timeline).eras[0].dates;
+  assert.deepEqual([exact.phase, exact.note, rough.phase], ["Waxing Half Moon", "Feast", ""]);
+  assert.match(timelineToHtml(resolveTimeline(timeline)), />Tenth Moon 23rd Day - Waxing Half Moon - Feast</);
+});
+
+test("importing leaves out phases that are now automatic, and keeps the rest of a note", () => {
+  const note = (day, text) => importTimeline(`<h2>Today</h2><h4>Tenth Moon ${day} Day${text}</h4><ul><li>One</li></ul>`, { year: 735 }).timeline.notes.map((n) => n.text);
+  assert.deepEqual(note("16th", " - New Moon"), []);
+  assert.deepEqual(note("9th", " - Waning Half Moon - Abbot's Deadline"), ["Abbot's Deadline"]);
+  assert.deepEqual(note("25th", " - Festival / Feast"), ["Festival / Feast"]);
+  assert.deepEqual(note("16th", " - Full Moon"), ["Full Moon"]); // disagrees: kept, to be seen
+});
+
+test("a day with only GM events stays secret even when it has a moon phase", () => {
+  const day = dayNumber({ year: 735, moon: 11, day: 1 });
+  const html = timelineToHtml(resolveTimeline({ today, phases: phasesFor(DEFAULT_CALENDAR), events: [{ id: "a", day, html: "x", gmOnly: true }] }, { includeGmOnly: true }));
+  assert.match(html, /^<section class="secret"[^>]*><h2>1 Week Ago<\/h2><h4[^>]*>Eleventh Moon 1st Day - Full Moon</);
 });

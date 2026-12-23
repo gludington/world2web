@@ -296,7 +296,10 @@
       "Settings": "Settings",
       "EditNote": "Edit this day's note",
       "Note": "Note beside the date",
-      "NoteExample": "e.g. Full Moon, or Festival of the Blazing Sun",
+      "NoteExample": "e.g. Festival of the Blazing Sun",
+      "NotePhase": "{phase} is added automatically, so there's no need to write it here.",
+      "FirstDay": "First day",
+      "LastDay": "Last day",
       "NoteHint": "Everyone can see it. Leave it empty to remove it.",
       "Until": "Ends on {date}, year {year}",
       "NoEnd": "No end",
@@ -327,14 +330,17 @@
       "Remove": "Remove",
       "List": {
         "eras": "Sections",
+        "phases": "Moon phases",
         "notes": "Notes on days"
       },
       "ListHint": {
         "eras": "Each section starts on its date and runs until the next one.",
-        "notes": "Shown beside the date, such as \"Full Moon\" or a deadline. The day appears even with no events."
+        "phases": "Shown automatically beside the date on these days of every moon.",
+        "notes": "Shown beside the date, such as a festival or a deadline. The day appears even with no events."
       },
       "ListAdd": {
         "eras": "Add Section",
+        "phases": "Add Phase",
         "notes": "Add Note"
       },
       "ChangedByHand": "This page's text was changed in another editor. The timeline itself wasn't, and it's what gets published.",
@@ -343,7 +349,8 @@
         "Date": "Check the date: moons go from 1 to {moons} and days from 1 to {days}, and it needs a year.",
         "Text": "Write what happened.",
         "Words": "Write the words to show for the date.",
-        "Calendar": "Days in a moon and moons in a year must be whole numbers from 1 to 1000."
+        "Calendar": "Days in a moon and moons in a year must be whole numbers from 1 to 1000.",
+        "Phase": "Each moon phase needs a first and last day from 1 to {days}."
       },
       "ReportTitle": "Timeline Made",
       "ReportCount": "{count} events added.",

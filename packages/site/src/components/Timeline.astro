@@ -44,9 +44,7 @@ const sortedTags = [...tags].sort(([, a], [, b]) => a.name.localeCompare(b.name)
       {era.dates.map((date) => (
         <section class="date" data-group>
           <h3>{date.label}</h3>
-          {(date.date || date.note) && (
-            <p class="calendar">{date.date}{date.date && date.note && " · "}{date.note && <span class="note">{date.note}</span>}</p>
-          )}
+          {date.date && <p class="calendar">{[date.date, date.phase, date.note].filter(Boolean).join(" · ")}</p>}
           {date.events.length > 0 && (
             <ul>
               {date.events.map((event) => (

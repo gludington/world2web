@@ -15,6 +15,7 @@ import {
   findToday,
   importTimeline,
   moveEvent,
+  phaseOn,
   plainText,
   putEvent,
   putNote,
@@ -357,13 +358,16 @@ async function openEventDialog(page, existing = null) {
 
 /** The note beside one day's date. */
 async function openNoteDialog(page, day) {
-  const { notes, calendar } = getTimeline(page);
+  const timeline = getTimeline(page);
+  const { notes, calendar } = timeline;
+  const phase = phaseOn(day, timeline);
   const result = await ask({
     id: "world2web-timeline-note",
     title: dateName(day, calendar),
     width: 420,
     content: `
       <label>${t("Note")}<input type="text" name="note" value="${esc(notes.find((note) => note.day === day)?.text ?? "")}" placeholder="${t("NoteExample")}" autofocus></label>
+      ${phase ? `<p class="hint">${t("NotePhase", { phase: esc(phase) })}</p>` : ""}
       <p class="hint">${t("NoteHint")}</p>`,
     read: (form) => ({ text: form.elements.note.value.trim() }),
   });
@@ -393,6 +397,7 @@ async function openSettingsDialog(page) {
     intro: start.intro,
     eras: dated(start.eras, "title"),
     notes: dated(start.notes, "text"),
+    phases: start.phases ?? [],
   };
   let error = "";
 
@@ -403,14 +408,29 @@ async function openSettingsDialog(page) {
       <button type="button" class="icon fa-solid fa-trash" data-act="remove" aria-label="${t("Remove")}"></button>
       <span class="hint w2w-timeline-until"></span>
     </div>`;
-  const list = (name, rows) => `
+  const phaseRow = ({ name = "", from = "", to = "" } = {}) => `
+    <div class="w2w-timeline-row">
+      <input type="text" name="text" value="${esc(name)}" aria-label="${t("Name")}">
+      <span class="w2w-timeline-date">${numberField("from", from, t("FirstDay"), 1)}${numberField("to", to, t("LastDay"), 1)}</span>
+      <button type="button" class="icon fa-solid fa-trash" data-act="remove" aria-label="${t("Remove")}"></button>
+    </div>`;
+  const list = (name, rows, toRow = row) => `
     <fieldset data-list="${name}"><legend>${t(`List.${name}`)}</legend><p class="hint">${t(`ListHint.${name}`)}</p>
-      <div>${rows.map(row).join("")}</div>
+      <div>${rows.map((item) => toRow(item)).join("")}</div>
       <button type="button" data-act="add-row">${icon("fa-plus")} ${t(`ListAdd.${name}`)}</button></fieldset>`;
   const readList = (form, name) =>
     [...form.querySelectorAll(`[data-list="${name}"] .w2w-timeline-row`)]
       .map((el) => ({ text: el.querySelector('[name="text"]').value.trim(), date: readDate(el) }))
       .filter(({ text }) => text);
+
+  const readPhases = (form) =>
+    [...form.querySelectorAll('[data-list="phases"] .w2w-timeline-row')]
+      .map((el) => ({
+        name: el.querySelector('[name="text"]').value.trim(),
+        from: Number(el.querySelector('[name="from"]').value),
+        to: Number(el.querySelector('[name="to"]').value),
+      }))
+      .filter(({ name }) => name);
 
   for (;;) {
     const result = await ask({
@@ -421,6 +441,7 @@ async function openSettingsDialog(page) {
         ${errorHtml(error)}
         <fieldset><legend>${t("Today")}</legend>${dateFields(draft.today, "today-")}<p class="hint">${t("TodayHint")}</p></fieldset>
         ${list("eras", draft.eras)}
+        ${list("phases", draft.phases, phaseRow)}
         ${list("notes", draft.notes)}
         <fieldset><legend>${t("Intro")}</legend><div class="w2w-timeline-text"></div></fieldset>
         <fieldset><legend>${t("Calendar")}</legend>${calendarFields(draft.calendar)}</fieldset>`,
@@ -449,7 +470,7 @@ async function openSettingsDialog(page) {
           const act = event.target.closest("[data-act]");
           if (act?.dataset.act === "remove") act.closest(".w2w-timeline-row").remove();
           if (act?.dataset.act === "add-row") {
-            act.previousElementSibling.insertAdjacentHTML("beforeend", row());
+            act.previousElementSibling.insertAdjacentHTML("beforeend", act.closest("[data-list]").dataset.list === "phases" ? phaseRow() : row());
             act.previousElementSibling.lastElementChild.querySelector("input").focus();
           }
           if (act) showEnds();
@@ -461,6 +482,7 @@ async function openSettingsDialog(page) {
         intro: form.querySelector("prose-mirror").value ?? "",
         eras: readList(form, "eras"),
         notes: readList(form, "notes"),
+        phases: readPhases(form),
       }),
     });
     if (!isAnswer(result)) return;
@@ -469,7 +491,9 @@ async function openSettingsDialog(page) {
     const { today, calendar, intro } = draft;
     if (!isCalendar(calendar)) error = t("Problem.Calendar");
     else if (![{ date: today }, ...draft.eras, ...draft.notes].every(({ date }) => isDate(date, calendar))) error = badDate(calendar);
-    else {
+    else if (!draft.phases.flatMap(({ from, to }) => [from, to]).every((day) => Number.isInteger(day) && day >= 1 && day <= calendar.daysPerMoon)) {
+      error = t("Problem.Phase", { days: calendar.daysPerMoon });
+    } else {
       const days = (rows, text) => rows.map((item) => ({ day: dayNumber(item.date, calendar), [text]: item.text }));
       // Two notes for one day become one, or the first would be lost.
       const notes = new Map();
@@ -479,6 +503,7 @@ async function openSettingsDialog(page) {
         today,
         intro: plainText(intro) || /<img\b/i.test(intro) ? intro : "",
         eras: days(draft.eras, "title").sort((a, b) => a.day - b.day),
+        phases: draft.phases,
         notes: [...notes].map(([day, text]) => ({ day, text })),
       }));
     }

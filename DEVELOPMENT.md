@@ -494,7 +494,7 @@ different payload shape than expected) before assuming the listener itself never
 ## Timelines
 
 A timeline is an ordinary text page with `flags.world2web.timeline` (dated events, today's date,
-the calendar, sections, notes on days, an introduction) and its own sheet,
+the calendar, sections, moon phases, notes on days, an introduction) and its own sheet,
 `world2web.TimelineSheet`, set through Foundry's `flags.core.sheetClass`. Every change rewrites the
 page's text from the flag, so without the module the page falls back to the standard sheet and
 still reads normally. The flag is what's published; text changed in another editor gets a warning.
