@@ -127,14 +127,18 @@ function addToNewPageTypes() {
     root.addEventListener("change", () => { // on the window, so after Foundry's own
       if (isChosen()) name.placeholder = t("NewName");
     });
-    root.addEventListener("submit", (event) => {
+    // Foundry acts on the click itself, not only on the form being submitted.
+    const takeOver = (event) => {
       if (!isChosen()) return;
+      if (event.type === "click" && !event.target.closest?.('button[type="submit"]')) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       const category = root.querySelector('[name="category"]')?.value;
       app.close();
       openNewTimelineDialog(journal, { name: name.value.trim() || t("NewName"), ...(category && { category }) });
-    }, true);
+    };
+    root.addEventListener("click", takeOver, true);
+    root.addEventListener("submit", takeOver, true);
   });
 }
 
