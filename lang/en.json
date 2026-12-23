@@ -378,7 +378,9 @@
       "CheckNone": "Untick all",
       "FindTag": "Tag Ticked Events",
       "Done": "Done",
-      "FindDone": "{count} tagged with {tags}. Do another, or click Done."
+      "FindDone": "{count} tagged with {tags}. Do another, or click Done.",
+      "TagsOrPick": "Tags: type them, separated by commas, or click the ones below to add or remove them",
+      "FindTagsOrPick": "Tag to add: type it, or click one below"
     }
   }
 }

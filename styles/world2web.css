@@ -263,8 +263,25 @@
   min-height: 1.75rem;
 }
 
-.w2w-timeline-known button[aria-pressed="true"] {
-  outline: 2px solid var(--color-warm-2, #c9593f);
+/* On this event: filled in, with a tick. Not on it: a dashed outline, with a plus. */
+.w2w-timeline-form .w2w-timeline-known button {
+  background: transparent;
+  border: 1px dashed currentColor;
+  color: inherit;
+  opacity: 0.75;
+}
+
+.w2w-timeline-form .w2w-timeline-known button:hover,
+.w2w-timeline-form .w2w-timeline-known button:focus-visible {
+  opacity: 1;
+}
+
+.w2w-timeline-form .w2w-timeline-known button[aria-pressed="true"] {
+  background: #a33f28;
+  border: 1px solid #a33f28;
+  color: #fff;
+  font-weight: bold;
+  opacity: 1;
 }
 
 .w2w-timeline-event {

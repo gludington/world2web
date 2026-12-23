@@ -226,6 +226,23 @@ async function ask({ id, title, content, wire, read, buttons = [], width = 560, 
 const isAnswer = (result) => !!result && typeof result === "object";
 const errorHtml = (error) => (error ? `<p class="notification error">${error}</p>` : "");
 
+/** Buttons for the tags already in use: ticked and filled in if chosen, a dashed outline if not. */
+const tagButtons = (tags) =>
+  tags.length
+    ? `<div class="w2w-timeline-known">${tags
+        .map((tag) => `<button type="button" data-tag="${esc(tag)}" aria-pressed="false">${icon("fa-plus")} ${esc(tag)}</button>`)
+        .join("")}</div>`
+    : "";
+
+function markChosenTags(form, chosen) {
+  const lower = new Set(chosen.map((tag) => tag.toLowerCase()));
+  for (const button of form.querySelectorAll("[data-tag]")) {
+    const on = lower.has(button.dataset.tag.toLowerCase());
+    button.setAttribute("aria-pressed", String(on));
+    button.querySelector("i").className = `fa-solid ${on ? "fa-check" : "fa-plus"}`;
+  }
+}
+
 /** Foundry's text editor, put in place of `.w2w-timeline-text`. */
 function addTextEditor(root, value, page, height) {
   const editor = foundry.applications.elements.HTMLProseMirrorElement.create({
@@ -287,10 +304,7 @@ async function openEventDialog(page, existing = null) {
       form.querySelector(".w2w-timeline-preview").textContent = !isDate(date, calendar)
         ? badDate(calendar)
         : t("ShownAs", { date: as === "words" ? words || "…" : relativeName({ day, unit: as }, now, calendar) + (as === "day" ? ` · ${dateName(day, calendar)}` : "") });
-      const chosen = new Set(splitTags(tags.value).map((tag) => tag.toLowerCase()));
-      for (const button of form.querySelectorAll("[data-tag]")) {
-        button.setAttribute("aria-pressed", String(chosen.has(button.dataset.tag.toLowerCase())));
-      }
+      markChosenTags(form, splitTags(tags.value));
     };
     form.addEventListener("input", update);
     form.querySelector(".w2w-timeline-known")?.addEventListener("click", (event) => {
@@ -324,8 +338,8 @@ async function openEventDialog(page, existing = null) {
         <label class="w2w-timeline-words" hidden>${t("Words")}<input type="text" name="words" value="${esc(draft.words)}" placeholder="${t("WordsExample")}"></label>
         <p class="hint w2w-timeline-preview"></p>
         <div class="w2w-timeline-text"></div>
-        <label>${t("Tags")}<input type="text" name="tags" value="${esc(draft.tags.join(", "))}"></label>
-        ${known.length ? `<div class="w2w-timeline-known">${known.map((tag) => `<button type="button" data-tag="${esc(tag)}" aria-pressed="false">${esc(tag)}</button>`).join("")}</div>` : ""}
+        <label>${known.length ? t("TagsOrPick") : t("Tags")}<input type="text" name="tags" value="${esc(draft.tags.join(", "))}"></label>
+        ${tagButtons(known)}
         <label class="checkbox"><input type="checkbox" name="unwitnessed" ${draft.unwitnessed ? "checked" : ""}> ${t("Unwitnessed")}</label>
         <label class="checkbox"><input type="checkbox" name="gmOnly" ${draft.gmOnly ? "checked" : ""}> ${t("GmOnly")}</label>`,
     });
@@ -378,6 +392,7 @@ async function openFindDialog(page) {
       const timeline = getTimeline(page);
       const now = dayNumber(timeline.today, timeline.calendar);
       const wanted = splitTags(tags.value);
+      markChosenTags(form, wanted);
       const matches = findEvents(timeline, splitTags(words.value || tags.value));
       const untagged = matches.filter(({ event }) => !wanted.length || !hasTags(event, wanted));
       form.querySelector(".w2w-timeline-count").textContent = !(words.value || tags.value).trim()
@@ -422,8 +437,8 @@ async function openFindDialog(page) {
       }),
       content: `
         ${notice}
-        <label>${t("FindTags")}<input type="text" name="tags" value="${esc(draft.tags)}" autocomplete="off"></label>
-        ${known.length ? `<div class="w2w-timeline-known">${known.map((tag) => `<button type="button" data-tag="${esc(tag)}">${esc(tag)}</button>`).join("")}</div>` : ""}
+        <label>${known.length ? t("FindTagsOrPick") : t("FindTags")}<input type="text" name="tags" value="${esc(draft.tags)}" autocomplete="off"></label>
+        ${tagButtons(known)}
         <label>${t("FindWords")}<input type="text" name="words" value="${esc(draft.words)}" autocomplete="off"></label>
         <p class="hint">${t("FindWordsHint")}</p>
         <div class="w2w-timeline-bar">
