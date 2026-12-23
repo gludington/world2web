@@ -1,6 +1,7 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import { getSiteConfig } from "../lib/config";
+import { homeShowsLinks } from "../lib/home-layout";
 import { getPublishedPosts } from "../lib/posts";
 import { worldIndexRoute, worldLabel } from "../lib/routes";
 import WorldIndex from "../components/WorldIndex.astro";
@@ -55,5 +56,5 @@ const worlds = [...new Set(posts.map((post) => post.data.world))].sort();
   }
   {/* One world: the homepage is that world's home page, so its own links.
       Several: the world picker, so every world's links combined. */}
-  <HomepageLinks slot="footer" worlds={worlds} />
+  {!(worlds.length === 1 && homeShowsLinks(worlds[0])) && <HomepageLinks slot="footer" worlds={worlds} />}
 </Layout>

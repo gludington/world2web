@@ -254,7 +254,7 @@ export function buildSiteConfigFile({ theme, siteName, journalsSegment, allowThe
  * can't overwrite each other's. Read by the site package's `lib/config.ts`.
  *
  * @param {string} worldSlug As returned by {@link renderPayloadToFiles}.
- * @param {{homepageLinks?: {label: string, href: string}[]}} [worldConfig]
+ * @param {{homepageLinks?: {label: string, href: string}[], homeLayout?: object}} [worldConfig]
  * @returns {{path: string, content: string}} Never `null`/`undefined`.
  */
 export function buildWorldConfigFile(worldSlug, worldConfig = {}) {
@@ -264,6 +264,9 @@ export function buildWorldConfigFile(worldSlug, worldConfig = {}) {
       {
         // Already validated by collector.js's normalizeHomepageLinks().
         homepageLinks: Array.isArray(worldConfig.homepageLinks) ? worldConfig.homepageLinks : [],
+        // Absent for the standard home page. Validated by home-layout.js's
+        // publishableHomeLayout().
+        ...(worldConfig.homeLayout ? { homeLayout: worldConfig.homeLayout } : {}),
       },
       null,
       2,

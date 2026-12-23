@@ -210,3 +210,11 @@ test("collectAssets fetches each unique url once (including an actor-sourced aut
     globalThis.fetch = prevFetch;
   }
 });
+
+test("home page image blocks are collected and rewritten like any other image", () => {
+  const image = { type: "image", src: "http://f/banner.png" };
+  const payload = { journals: [], worldConfig: { homeLayout: { regions: { top: [image], main: [{ type: "recent" }] } } } };
+  assert.deepEqual(_test.collectAssetUrls(payload), ["http://f/banner.png"]);
+  rewriteAssetReferences(payload, new Map([["http://f/banner.png", "/assets/abc.png"]]));
+  assert.equal(image.src, "/assets/abc.png");
+});

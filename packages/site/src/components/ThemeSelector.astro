@@ -27,6 +27,19 @@
     font-weight: 600;
   }
 
+  /* No room for the label beside the search box on a phone: hidden from view,
+     still read out by screen readers. */
+  @media (max-width: 480px) {
+    .theme-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
   .theme-dropdown {
     background-color: var(--color-card-bg);
     color: var(--color-text-main);

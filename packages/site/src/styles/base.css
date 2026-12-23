@@ -152,7 +152,8 @@ h1 {
   font-style: italic;
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  flex-wrap: wrap; /* on a phone, whole parts move to the next line rather than each squeezing */
+  gap: 0 0.4rem;
   margin-bottom: 0;
 }
 
@@ -282,6 +283,11 @@ h1 {
   font-style: italic;
   line-height: 1.4;
   margin-bottom: 0;
+}
+
+/* Portrait beside the text, however many lines the text takes. */
+.article-header .author-line {
+  flex-wrap: nowrap;
 }
 
 .article-header .author-line + .tag-line {

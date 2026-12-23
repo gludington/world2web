@@ -85,7 +85,7 @@ for how one gets selected.
 |---|---|---|
 | `.site-title` | Homepage masthead — the site name as `<h1>`. Also matches `h1.siteTitle`/`.siteTitle` (both spellings targeted at once) | `base.css` |
 | `.crumbs`, `.separator`, `.current` | Breadcrumb row — styled as a large uppercase heading-like row, not a muted small line | `base.css` (colors/type) + `Breadcrumbs.astro` (layout: flex-wrap, gap) |
-| `.world-dashboard`, `.sidebar-column` | Two-column homepage/world-index layout (Recent Posts main column, Browse + Tags sidebar on desktop; stacks single-column under 900px) | `base.css`, mirrored in `WorldIndex.astro`'s own `<style>` |
+| `.world-dashboard`, `.sidebar-column` | Two-column homepage/world-index layout (Recent Posts main column, Browse + Tags sidebar on desktop; stacks single-column under 900px) | `base.css`, mirrored in `WorldIndex.astro`'s own `<style>`, which also has the other column templates (`data-template`) for home pages arranged in Foundry |
 | `.panel`, `.panel-title` | One grouped block of content (rendered generically by `ContentPanel.astro` now — see below) | `base.css` (colors/type) + `ContentPanel.astro`/`TagCloud.astro` (layout) |
 | `.entry-list`, `.entry`, `.entry-title` | A list of linked items inside a panel (or a full-page listing, e.g. `worlds/index.astro`) | `base.css` (colors/type) + `ContentPanel.astro` (layout) |
 | `.meta` | Secondary line under a title (author, date) | `base.css` |

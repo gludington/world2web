@@ -55,6 +55,10 @@ For **each** of Cloudflare, Netlify and Vercel:
       it from the first.
 - [ ] **Homepage Links** (Edit Links): add two, one with a bad address (refused with a message).
       They appear as a footer on the homepage after publishing.
+- [ ] **Home Page** (Arrange Home Page): drag blocks between columns and from the palette, pick an
+      image with the file browser, save, publish: the site matches. An unfilled Journal block is
+      refused with a message. The journal's Homepage dropdown is disabled. **Back to Standard**,
+      save, publish: the usual page returns.
 - [ ] A page link dragged between two pages of the journal becomes a working link on the site.
 - [ ] A **secret** block in a page stays off the site; after **revealing** it, it's published.
 - [ ] **Unpublish** a page and publish: its file is **removed** from the repo, in the publish

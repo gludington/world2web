@@ -298,6 +298,12 @@ test("buildWorldConfigFile writes the world's own Homepage Links into its own fo
   assert.deepEqual(JSON.parse(buildWorldConfigFile("w").content), { homepageLinks: [] });
 });
 
+test("buildWorldConfigFile carries a home page layout, and leaves it out for the standard page", () => {
+  const homeLayout = { template: "single", regions: { top: [], main: [{ type: "recent" }], bottom: [] } };
+  assert.deepEqual(JSON.parse(buildWorldConfigFile("w", { homeLayout }).content).homeLayout, homeLayout);
+  assert.ok(!("homeLayout" in JSON.parse(buildWorldConfigFile("w", {}).content)));
+});
+
 test("an unpublished post keeps only its tracking frontmatter: no text, biography or front image", () => {
   const payload = samplePayload();
   const post = payload.journals[0].posts[0];

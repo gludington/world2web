@@ -110,17 +110,24 @@ export function resolveDataTheme(theme: string): string | null {
   return theme && theme !== "default" ? theme : null;
 }
 
+/** content/worlds/<world>/world-config.json, or null if it's missing or unreadable. Anything in it
+ * may have been edited by hand, so callers check what they use. */
+export function readWorldConfig(world: string): Record<string, unknown> | null {
+  const file = path.join(__WORLD2WEB_CONTENT_DIR__, "worlds", world, "world-config.json");
+  if (!existsSync(file)) return null;
+  try {
+    const raw = JSON.parse(readFileSync(file, "utf-8"));
+    return raw && typeof raw === "object" ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
 /** One world's Homepage Links, from content/worlds/<world>/world-config.json -- written by that
  * world's own Publish to Web, so each world on a shared site keeps its own. [] if the world has
  * none, or the file is missing or unreadable. */
 export function getWorldHomepageLinks(world: string): HomepageLink[] {
-  const file = path.join(__WORLD2WEB_CONTENT_DIR__, "worlds", world, "world-config.json");
-  if (!existsSync(file)) return [];
-  try {
-    return readHomepageLinks(JSON.parse(readFileSync(file, "utf-8")).homepageLinks);
-  } catch {
-    return [];
-  }
+  return readHomepageLinks(readWorldConfig(world)?.homepageLinks);
 }
 
 /** The Homepage Links to show for a set of worlds: one world's own links on its home page, or

@@ -20,8 +20,9 @@ interface AuthorEntry {
 
 interface Props {
   posts: CollectionEntry<"posts">[];
+  title?: string;
 }
-const { posts } = Astro.props;
+const { posts, title = "Authors" } = Astro.props;
 
 const authors = new Map<string, AuthorEntry>();
 for (const post of posts) {
@@ -42,7 +43,7 @@ const sortedAuthors = Array.from(authors.values()).sort((a, b) => a.name.localeC
 
 { sortedAuthors.length > 0 && (
   <section class="panel author-cloud-panel">
-    <h2 class="panel-title">Authors</h2>
+    <h2 class="panel-title">{title}</h2>
     <div class="author-container">
       {sortedAuthors.map((author) => (
         <a href={authorRoute(author)} class="author-item">

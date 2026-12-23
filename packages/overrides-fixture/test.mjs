@@ -2,6 +2,7 @@
 // package's extension points: a site override of components/PostExtras.astro
 // shows on post pages, one of lib/browse.ts changes the world page's Browse
 // panel, and a page of the site's own can import package files it doesn't have.
+// The "arranged" world checks a home page laid out in the Home Page editor.
 //
 //   pnpm site:test
 import { test, before } from "node:test";
@@ -27,8 +28,7 @@ test("a PostExtras override renders inside the post's searchable header", () => 
 });
 
 test("a lib/browse.ts override adds to the world page's Browse panel", () => {
-  // One world, so the world page is the homepage.
-  const html = page("index.html");
+  const html = page("test/journals/index.html");
   assert.match(html, /href="\/test\/fixture-sessions\/"/);
   assert.match(html, /Fixture Sessions/);
   // The default entries are still there, ahead of the added one.
@@ -40,4 +40,53 @@ test("a site page imports package files the site doesn't have", () => {
   const html = page("extra/index.html");
   assert.match(html, /data-fixture="extra-page"/);
   assert.match(html, /<title>Extra · Overrides Fixture<\/title>/);
+});
+
+/** Asserts that each string appears, in this order. */
+function assertInOrder(html, strings) {
+  let from = 0;
+  for (const string of strings) {
+    const at = html.indexOf(string, from);
+    assert.ok(at !== -1, `"${string}" ${html.includes(string) ? "is out of order" : "is missing"}`);
+    from = at;
+  }
+}
+
+test("an arranged home page shows its blocks where they were put", () => {
+  const html = page("arranged/journals/index.html");
+  assert.match(html, /data-template="sidebar-left"/);
+  assertInOrder(html, [
+    ">Hail<",
+    "/assets/banner.png",
+    ">Welcome Page<",
+    ">Session Log<",
+    ">Session 1<",
+    ">Session 2<",
+    "All 3 posts in Session Log",
+    ">Topics<",
+    ">Links<",
+    ">Latest<",
+    ">Welcome Page<",
+  ]);
+  assert.match(html, /class="entry-list entry-cards"/);
+  assert.doesNotMatch(html, />Browse<|>Recent Posts<|>Authors</);
+});
+
+test("an arranged home page resolves page links, escapes text and drops unsafe or unknown blocks", () => {
+  const html = page("arranged/journals/index.html");
+  assert.match(html, /<a href="\/arranged\/journals\/log\/session-1\/">the first session<\/a>/);
+  assert.match(html, /&lt;b&gt;Second&lt;\/b&gt; paragraph\./);
+  assert.doesNotMatch(html, /javascript:|Gone journal|from-the-future/);
+});
+
+test("a Links block replaces the footer's Homepage Links", () => {
+  const html = page("arranged/journals/index.html");
+  assert.equal(html.split("https://discord.example/abc").length - 1, 1);
+  assert.doesNotMatch(html, /<footer/);
+});
+
+test("a world with no arrangement keeps the standard home page", () => {
+  const html = page("test/journals/index.html");
+  assertInOrder(html, [">Recent Posts<", ">Browse<", ">Authors<"]);
+  assert.match(html, /<div class="world-home"/);
 });

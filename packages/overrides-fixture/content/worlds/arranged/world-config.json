@@ -1,0 +1,68 @@
+{
+  "homepageLinks": [
+    {
+      "label": "Discord",
+      "href": "https://discord.example/abc"
+    }
+  ],
+  "homeLayout": {
+    "template": "sidebar-left",
+    "regions": {
+      "top": [
+        {
+          "type": "text",
+          "title": "Hail",
+          "text": "First paragraph.\n\n<b>Second</b> paragraph."
+        },
+        {
+          "type": "image",
+          "src": "/assets/banner.png",
+          "alt": "A banner",
+          "href": "javascript:alert(1)"
+        }
+      ],
+      "main": [
+        {
+          "type": "page",
+          "page": "JournalEntry.lore.JournalEntryPage.welcome",
+          "showTitle": true
+        },
+        {
+          "type": "journal",
+          "journal": "JournalEntry.log",
+          "title": "",
+          "count": 2,
+          "look": "cards"
+        },
+        {
+          "type": "journal",
+          "journal": "JournalEntry.gone",
+          "title": "Gone journal",
+          "count": 0,
+          "look": "list"
+        },
+        {
+          "type": "from-the-future"
+        }
+      ],
+      "side": [
+        {
+          "type": "tags",
+          "title": "Topics"
+        },
+        {
+          "type": "links",
+          "title": ""
+        }
+      ],
+      "bottom": [
+        {
+          "type": "recent",
+          "title": "Latest",
+          "count": 1,
+          "look": "list"
+        }
+      ]
+    }
+  }
+}
