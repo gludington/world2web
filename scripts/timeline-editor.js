@@ -212,8 +212,14 @@ function decorateView(root, page, timeline) {
     content.querySelector('[data-act="restore"]').addEventListener("click", () => changeTimeline(page, (same) => same));
   }
 
+  // An arrow with nowhere to go is only marked as off: a disabled button would never show its tooltip.
   const button = (act, name, label, off = false) =>
-    `<button type="button" class="icon fa-solid ${name}" data-act="${act}" aria-label="${label}" data-tooltip="${label}" ${off ? "disabled" : ""}></button>`;
+    `<button type="button" class="icon fa-solid ${name}" data-act="${act}" aria-label="${esc(label)}" data-tooltip-text="${esc(label)}" ${off ? 'aria-disabled="true"' : ""}></button>`;
+  const arrow = (event, act, name, label, step) => {
+    const off = !eventBeside(timeline, event.id, step);
+    const date = event.words || dateName(event.day, timeline.calendar);
+    return button(act, name, off ? t(`${label}Off`, { date }) : t(label), off);
+  };
 
   for (const heading of content.querySelectorAll("[data-w2w-day]")) {
     const day = Number(heading.dataset.w2wDay);
@@ -236,13 +242,13 @@ function decorateView(root, page, timeline) {
       <div class="w2w-timeline-event">
         <span class="w2w-timeline-tags">${event.tags.map((tag) => `<span>${esc(tag)}</span>`).join("")}</span>
         <span class="w2w-timeline-actions">
-          ${button("up", "fa-arrow-up", t("Earlier"), !eventBeside(timeline, id, -1))}
-          ${button("down", "fa-arrow-down", t("Later"), !eventBeside(timeline, id, 1))}
+          ${arrow(event, "up", "fa-arrow-up", "Earlier", -1)}
+          ${arrow(event, "down", "fa-arrow-down", "Later", 1)}
           ${button("edit", "fa-pen", t("Edit"))}
         </span>
       </div>`);
     li.querySelector(".w2w-timeline-event").addEventListener("click", (e) => {
-      const act = e.target.closest("[data-act]")?.dataset.act;
+      const act = e.target.closest('[data-act]:not([aria-disabled="true"])')?.dataset.act;
       if (act === "edit") openEventDialog(page, event);
       if (act === "up" || act === "down") changeTimeline(page, (current) => moveEvent(current, id, act === "up" ? -1 : 1));
     });

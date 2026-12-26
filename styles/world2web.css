@@ -338,6 +338,11 @@
   min-height: 0;
 }
 
+.w2w-timeline-actions button[aria-disabled="true"] {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
 /* Whether an event is GM only is set in the event itself. */
 .w2w-timeline secret-block > button {
   display: none;

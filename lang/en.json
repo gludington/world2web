@@ -316,6 +316,8 @@
       "NextDay": "Next Day",
       "Earlier": "Move up",
       "Later": "Move down",
+      "EarlierOff": "Can't move up: this is the first event dated {date}. To move it earlier, change its date.",
+      "LaterOff": "Can't move down: this is the last event dated {date}. To move it later, change its date.",
       "Edit": "Edit event",
       "EditTitle": "Edit Event",
       "ShowAs": "Show the date as",
