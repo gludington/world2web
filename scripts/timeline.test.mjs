@@ -262,3 +262,11 @@ test("coarser days group together, their phase and note in bold on the day's fir
   assert.ok(all.some((e) => e.html === "<strong>Public</strong>" && !e.gmOnly));
   assert.equal(timeline.events[3].html, "<p>b</p><p>more</p>"); // stored text is untouched
 });
+
+test("with a limit for weeks, exact days are worded in days until they reach it", () => {
+  const events = [35, 28, 22, 21, 20, 7, -7].map((ago) => ({ id: `${ago}`, day: now - ago, html: "x" }));
+  assert.deepEqual(labels(resolveTimeline({ today, events, coarsen: { week: 28, moon: 8, year: null } })),
+    ["5 Weeks Ago", "4 Weeks Ago", "22 Days Ago", "21 Days Ago", "20 Days Ago", "7 Days Ago", "In 7 Days"]);
+  assert.deepEqual(labels(resolveTimeline({ today, events, coarsen: { week: null, moon: 8, year: null } })),
+    ["1 Moon Ago", "1 Moon Ago", "22 Days Ago", "3 Weeks Ago", "20 Days Ago", "1 Week Ago", "In 1 Week"]);
+});

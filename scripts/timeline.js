@@ -78,8 +78,13 @@ export function dateName(number, calendar = DEFAULT_CALENDAR) {
   return `${ORDINALS[moon - 1] ? capitalize(ORDINALS[moon - 1]) : ordinal(moon)} Moon ${ordinal(day)} Day`;
 }
 
-/** @returns {string} "Today", "3 Days Ago", "2 Weeks Ago", "In 4 Days"… */
-export function relativeName({ day, unit = "day" }, today, { daysPerMoon, moonsPerYear } = DEFAULT_CALENDAR) {
+/**
+ * An exact day is worded in weeks when it's a whole number of them, unless `coarsen` says when weeks
+ * begin: until then it stays in days, so "21 Days Ago" sits between 22 and 20.
+ *
+ * @returns {string} "Today", "3 Days Ago", "2 Weeks Ago", "In 4 Days"…
+ */
+export function relativeName({ day, unit = "day" }, today, { daysPerMoon, moonsPerYear } = DEFAULT_CALENDAR, coarsen = undefined) {
   const past = today - day;
   const distance = Math.abs(past);
   const size = { day: 1, week: 7, moon: daysPerMoon, year: daysPerMoon * moonsPerYear };
@@ -88,7 +93,8 @@ export function relativeName({ day, unit = "day" }, today, { daysPerMoon, moonsP
     if (past === 0) return "Today";
     if (past === 1) return "Yesterday";
     if (past === -1) return "Tomorrow";
-    if (distance >= size.year) shown = "year";
+    if (distance < coarsen?.week) shown = "day";
+    else if (distance >= size.year) shown = "year";
     else if (distance >= size.moon) shown = "moon";
     else if (distance % size.week === 0) shown = "week";
   }
@@ -143,7 +149,7 @@ export function resolveTimeline({ calendar = DEFAULT_CALENDAR, today, intro = ""
     if (!groups.has(key)) {
       groups.set(key, {
         day,
-        label: words || relativeName({ day, unit }, now, calendar),
+        label: words || relativeName({ day, unit }, now, calendar, coarsen),
         date: unit === "day" && !words ? dateName(day, calendar) : "",
         ...(unit === "day" && !words && { exactDay: day }),
         phase: unit === "day" && !words ? phaseOn(day, { phases, calendar }) : "",

@@ -363,7 +363,7 @@ async function openEventDialog(page, existing = null) {
       const unit = as === "words" ? "year" : shownUnit({ day, unit: as }, timeline);
       form.querySelector(".w2w-timeline-preview").textContent = !isDate(date, calendar)
         ? badDate(calendar)
-        : t("ShownAs", { date: as === "words" ? words || "…" : relativeName({ day, unit }, now, calendar) + (unit === "day" ? ` · ${dateName(day, calendar)}` : "") });
+        : t("ShownAs", { date: as === "words" ? words || "…" : relativeName({ day, unit }, now, calendar, timeline.coarsen) + (unit === "day" ? ` · ${dateName(day, calendar)}` : "") });
       markChosenTags(form, splitTags(tags.value));
     };
     form.addEventListener("input", update);
@@ -461,7 +461,7 @@ async function openFindDialog(page) {
       list.innerHTML = untagged
         .map(({ event, before, match, after }) => `
           <label class="checkbox"><input type="checkbox" value="${esc(event.id)}" checked>
-            <span><strong>${esc(event.words || relativeName({ ...event, unit: shownUnit(event, timeline) }, now, timeline.calendar))}</strong>
+            <span><strong>${esc(event.words || relativeName({ ...event, unit: shownUnit(event, timeline) }, now, timeline.calendar, timeline.coarsen))}</strong>
               ${esc(before)}<mark>${esc(match)}</mark>${esc(after)}</span></label>`)
         .join("");
     };
