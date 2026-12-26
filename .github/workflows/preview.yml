@@ -38,5 +38,16 @@ jobs:
       - name: Check site overrides
         run: pnpm site:test
 
+      # A commit on a branch with an open PR runs this workflow twice (push and
+      # pull_request), and pkg.pr.new takes each commit only once. Whichever run
+      # comes second finds its preview already there, which is fine; any other
+      # failure still fails the job.
       - name: Publish the preview
-        run: pnpm exec pkg-pr-new publish --pnpm --commentWithSha './packages/site'
+        run: |
+          if ! pnpm exec pkg-pr-new publish --pnpm --commentWithSha './packages/site' > publish.log 2>&1; then
+            cat publish.log
+            grep -q "Publishing failed (409).*Package already exists for @world2web/site@" publish.log || exit 1
+            echo "This commit's preview is already published -- nothing to do."
+          else
+            cat publish.log
+          fi
