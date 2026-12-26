@@ -507,6 +507,9 @@ still reads normally. The flag is what's published; text changed in another edit
   menu in the journal's page list, and in the page editor's title bar.
 - A timeline's "today" and calendar are its own, unconnected to `game.time` or a system's calendar.
   Wording should say "the timeline's date", never "the game's date".
+- "Older dates" (`coarsen`, `shownUnit()`) shows dates in weeks, moons or years once they're old
+  enough, only when the timeline is worked out: events keep their own day and unit. A day that loses
+  its exact date this way has its phase and note put in bold at the start of its first event.
 - "Find and Tag" (`findEvents()`, `addTags()`) tags every event mentioning a name in one go.
 - GM-only events are Foundry secret blocks in the page's text and are never published. Importing a
   secret block keeps its events GM only.

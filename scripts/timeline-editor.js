@@ -25,6 +25,7 @@ import {
   relativeName,
   removeEvent,
   resolveTimeline,
+  shownUnit,
   timelineTags,
   timelineToHtml,
   unwrapParagraph,
@@ -223,7 +224,14 @@ function decorateView(root, page, timeline) {
   for (const li of content.querySelectorAll("[data-w2w-event]")) {
     const id = li.dataset.w2wEvent;
     const event = timeline.events.find((e) => e.id === id);
-    if (!event) continue;
+    if (!event) {
+      // A note on a line of its own, its day no longer having a date to show it beside.
+      const day = Number(id.match(/^note-(-?\d+)$/)?.[1] ?? NaN);
+      if (Number.isNaN(day)) continue;
+      li.insertAdjacentHTML("beforeend", `<div class="w2w-timeline-event"><span class="w2w-timeline-actions">${button("note", "fa-pen", t("EditNote"))}</span></div>`);
+      li.querySelector('[data-act="note"]').addEventListener("click", () => openNoteDialog(page, day));
+      continue;
+    }
     li.insertAdjacentHTML("beforeend", `
       <div class="w2w-timeline-event">
         <span class="w2w-timeline-tags">${event.tags.map((tag) => `<span>${esc(tag)}</span>`).join("")}</span>
@@ -350,10 +358,12 @@ async function openEventDialog(page, existing = null) {
       const { date, as, words } = { date: readDate(form), as: form.elements.as.value, words: form.elements.words.value.trim() };
       form.querySelector(".w2w-timeline-words").hidden = as !== "words";
       const day = dayNumber(date, calendar);
-      const now = dayNumber(getTimeline(page).today, calendar);
+      const timeline = getTimeline(page);
+      const now = dayNumber(timeline.today, calendar);
+      const unit = as === "words" ? "year" : shownUnit({ day, unit: as }, timeline);
       form.querySelector(".w2w-timeline-preview").textContent = !isDate(date, calendar)
         ? badDate(calendar)
-        : t("ShownAs", { date: as === "words" ? words || "…" : relativeName({ day, unit: as }, now, calendar) + (as === "day" ? ` · ${dateName(day, calendar)}` : "") });
+        : t("ShownAs", { date: as === "words" ? words || "…" : relativeName({ day, unit }, now, calendar) + (unit === "day" ? ` · ${dateName(day, calendar)}` : "") });
       markChosenTags(form, splitTags(tags.value));
     };
     form.addEventListener("input", update);
@@ -451,7 +461,7 @@ async function openFindDialog(page) {
       list.innerHTML = untagged
         .map(({ event, before, match, after }) => `
           <label class="checkbox"><input type="checkbox" value="${esc(event.id)}" checked>
-            <span><strong>${esc(event.words || relativeName(event, now, timeline.calendar))}</strong>
+            <span><strong>${esc(event.words || relativeName({ ...event, unit: shownUnit(event, timeline) }, now, timeline.calendar))}</strong>
               ${esc(before)}<mark>${esc(match)}</mark>${esc(after)}</span></label>`)
         .join("");
     };
@@ -543,7 +553,9 @@ const calendarFields = (calendar) => `
     ${numberField("moonsPerYear", calendar.moonsPerYear, t("MoonsPerYear"), 1)}
   </span>`;
 
-/** Today's date, the calendar, sections, notes on days, and the introduction. */
+const COARSER = ["week", "moon", "year"];
+
+/** Today's date, when older dates get less exact, the calendar, sections, notes on days, and the introduction. */
 async function openSettingsDialog(page) {
   const start = getTimeline(page);
   const dated = (list, text) => list.map((item) => ({ text: item[text], date: calendarDate(item.day, start.calendar) }));
@@ -554,6 +566,7 @@ async function openSettingsDialog(page) {
     eras: dated(start.eras, "title"),
     notes: dated(start.notes, "text"),
     phases: start.phases ?? [],
+    coarsen: start.coarsen ?? {},
   };
   let error = "";
 
@@ -596,6 +609,8 @@ async function openSettingsDialog(page) {
       content: `
         ${errorHtml(error)}
         <fieldset><legend>${t("Today")}</legend>${dateFields(draft.today, "today-")}<p class="hint">${t("TodayHint")}</p></fieldset>
+        <fieldset><legend>${t("Coarsen")}</legend><p class="hint">${t("CoarsenHint")}</p>
+          <span class="w2w-timeline-date">${COARSER.map((unit) => numberField(`coarsen-${unit}`, draft.coarsen[unit], t(`CoarsenTo.${unit}`), 1)).join("")}</span></fieldset>
         ${list("eras", draft.eras)}
         ${list("phases", draft.phases, phaseRow)}
         ${list("notes", draft.notes)}
@@ -639,6 +654,11 @@ async function openSettingsDialog(page) {
         eras: readList(form, "eras"),
         notes: readList(form, "notes"),
         phases: readPhases(form),
+        // All three every time: Foundry merges flags, so one left out would keep its old value.
+        coarsen: Object.fromEntries(COARSER.map((unit) => {
+          const { value, validity } = form.elements[`coarsen-${unit}`];
+          return [unit, validity.badInput ? NaN : value === "" ? null : Number(value)];
+        })),
       }),
     });
     if (!isAnswer(result)) return;
@@ -649,6 +669,8 @@ async function openSettingsDialog(page) {
     else if (![{ date: today }, ...draft.eras, ...draft.notes].every(({ date }) => isDate(date, calendar))) error = badDate(calendar);
     else if (!draft.phases.flatMap(({ from, to }) => [from, to]).every((day) => Number.isInteger(day) && day >= 1 && day <= calendar.daysPerMoon)) {
       error = t("Problem.Phase", { days: calendar.daysPerMoon });
+    } else if (!Object.values(draft.coarsen).every((limit) => limit === null || (Number.isInteger(limit) && limit >= 1))) {
+      error = t("Problem.Coarsen");
     } else {
       const days = (rows, text) => rows.map((item) => ({ day: dayNumber(item.date, calendar), [text]: item.text }));
       // Two notes for one day become one, or the first would be lost.
@@ -660,6 +682,7 @@ async function openSettingsDialog(page) {
         intro: plainText(intro) || /<img\b/i.test(intro) ? intro : "",
         eras: days(draft.eras, "title").sort((a, b) => a.day - b.day),
         phases: draft.phases,
+        coarsen: draft.coarsen,
         notes: [...notes].map(([day, text]) => ({ day, text })),
       }));
     }
