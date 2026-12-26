@@ -318,6 +318,16 @@
   opacity: 0.8;
 }
 
+.w2w-timeline-dated {
+  flex: 0 0 auto;
+  margin-left: auto;
+  opacity: 0.7;
+}
+
+.w2w-timeline-dated + .w2w-timeline-actions {
+  margin-left: 0;
+}
+
 .w2w-timeline-actions {
   display: flex;
   flex: 0 0 auto;

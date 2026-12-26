@@ -221,6 +221,14 @@ function decorateView(root, page, timeline) {
     return button(act, name, off ? t(`${label}Off`, { date }) : t(label), off);
   };
 
+  // Under a heading such as "3 Weeks Ago", the day an event sorts by. Only editors see it.
+  const sortedBy = (event) => {
+    if (event.words || shownUnit(event, timeline) === "day") return "";
+    const { year } = calendarDate(event.day, timeline.calendar);
+    const date = dateName(event.day, timeline.calendar);
+    return `<span class="w2w-timeline-dated">${esc(year === timeline.today.year ? date : t("DateInYear", { date, year }))}</span>`;
+  };
+
   for (const heading of content.querySelectorAll("[data-w2w-day]")) {
     const day = Number(heading.dataset.w2wDay);
     heading.insertAdjacentHTML("beforeend", `<span class="w2w-timeline-actions">${button("note", "fa-pen", t("EditNote"))}</span>`);
@@ -241,6 +249,7 @@ function decorateView(root, page, timeline) {
     li.insertAdjacentHTML("beforeend", `
       <div class="w2w-timeline-event">
         <span class="w2w-timeline-tags">${event.tags.map((tag) => `<span>${esc(tag)}</span>`).join("")}</span>
+        ${sortedBy(event)}
         <span class="w2w-timeline-actions">
           ${arrow(event, "up", "fa-arrow-up", "Earlier", -1)}
           ${arrow(event, "down", "fa-arrow-down", "Later", 1)}
