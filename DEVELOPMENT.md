@@ -509,7 +509,8 @@ still reads normally. The flag is what's published; text changed in another edit
   Wording should say "the timeline's date", never "the game's date".
 - "Older dates" (`coarsen`, `shownUnit()`) shows dates in weeks, moons or years once they're old
   enough, only when the timeline is worked out: events keep their own day and unit. A day that loses
-  its exact date this way has its phase and note put in bold at the start of its first event.
+  its exact date this way has its phase and note put in bold at the start of its first event. With a
+  limit for weeks, exact days are worded in days until it ("21 Days Ago", not "3 Weeks Ago").
 - "Find and Tag" (`findEvents()`, `addTags()`) tags every event mentioning a name in one go.
 - GM-only events are Foundry secret blocks in the page's text and are never published. Importing a
   secret block keeps its events GM only.

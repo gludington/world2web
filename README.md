@@ -60,7 +60,8 @@ undoes it all. The change goes live with your next **Publish to Web**.
 ### Timelines
 
 Add a page to a journal and choose the **Timeline** type for a page of dated events that sort
-themselves, with "3 Days Ago" kept up to date, moon phases, and tags on each event. A timeline you've
+themselves, with "3 Days Ago" kept up to date, moon phases, and tags on each event. Older dates can
+be grouped into weeks, moons and years as time passes. A timeline you've
 already written as headings and bullets can be imported: right-click it and choose **Make a Timeline**. On your site, visitors can filter it
 by tag.
 
