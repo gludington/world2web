@@ -181,12 +181,14 @@ function toolbar(page, timeline) {
     <button type="button" data-act="find">${icon("fa-tags")} ${t("Find")}</button>
     <button type="button" data-act="settings">${icon("fa-gear")} ${t("Settings")}</button>
     <span class="w2w-timeline-today">${t("TodayIs", { date: esc(today) })}</span>
+    <button type="button" data-act="previous-day">${icon("fa-backward-step")} ${t("PreviousDay")}</button>
     <button type="button" data-act="next-day">${icon("fa-forward-step")} ${t("NextDay")}</button>`;
   bar.addEventListener("click", (event) => {
     const act = event.target.closest("[data-act]")?.dataset.act;
     if (act === "add") openEventDialog(page);
     if (act === "find") openFindDialog(page);
     if (act === "settings") openSettingsDialog(page);
+    if (act === "previous-day") changeTimeline(page, (current) => withToday(current, -1));
     if (act === "next-day") changeTimeline(page, (current) => withToday(current, 1));
   });
   return bar;

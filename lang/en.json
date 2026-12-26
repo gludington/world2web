@@ -313,6 +313,7 @@
       "Until": "Ends on {date}, year {year}",
       "NoEnd": "No end",
       "SameStart": "Never shown: another section starts on the same day",
+      "PreviousDay": "Previous Day",
       "NextDay": "Next Day",
       "Earlier": "Move up",
       "Later": "Move down",
