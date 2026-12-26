@@ -293,8 +293,16 @@
 }
 
 .w2w-timeline-today {
-  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
   margin-left: auto;
+}
+
+.w2w-timeline-bar .w2w-timeline-today button {
+  flex: 0 0 auto;
+  width: 1.75rem;
+  padding: 0;
 }
 
 .w2w-timeline [data-w2w-day] {

@@ -176,13 +176,17 @@ function toolbar(page, timeline) {
   const bar = document.createElement("div");
   bar.className = "w2w-timeline-bar";
   const today = dateName(dayNumber(timeline.today, timeline.calendar), timeline.calendar);
+  const step = (act, name, label) =>
+    `<button type="button" class="icon fa-solid ${name}" data-act="${act}" aria-label="${label}" data-tooltip-text="${label}"></button>`;
   bar.innerHTML = `
     <button type="button" data-act="add">${icon("fa-plus")} ${t("Add")}</button>
     <button type="button" data-act="find">${icon("fa-tags")} ${t("Find")}</button>
     <button type="button" data-act="settings">${icon("fa-gear")} ${t("Settings")}</button>
-    <span class="w2w-timeline-today">${t("TodayIs", { date: esc(today) })}</span>
-    <button type="button" data-act="previous-day">${icon("fa-backward-step")} ${t("PreviousDay")}</button>
-    <button type="button" data-act="next-day">${icon("fa-forward-step")} ${t("NextDay")}</button>`;
+    <span class="w2w-timeline-today">
+      ${step("previous-day", "fa-chevron-left", t("PreviousDay"))}
+      <span>${t("TodayIs", { date: esc(today) })}</span>
+      ${step("next-day", "fa-chevron-right", t("NextDay"))}
+    </span>`;
   bar.addEventListener("click", (event) => {
     const act = event.target.closest("[data-act]")?.dataset.act;
     if (act === "add") openEventDialog(page);
