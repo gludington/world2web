@@ -7,12 +7,14 @@
  *     eras: [{ title: "Act I", day: 247226 }],
  *     phases: [{ name: "Full Moon", from: 1, to: 3 }],
  *     notes: [{ day: 247247, text: "Full Moon" }],
+ *     coarsen: { week: 14, moon: 8, year: null },
  *     events: [{ id, day, unit, words, html, tags, unwitnessed, gmOnly }] }
  *
  * `day` is a day number (see {@link dayNumber}), and all that sorting looks at; events on the same
  * day keep the order they're stored in. How a date is worded is separate: `words` if given ("340s"),
  * otherwise worked out from today ("3 Days Ago"), in the event's own `unit`, so a date only known as
- * "6 weeks ago" isn't shown as an exact day.
+ * "6 weeks ago" isn't shown as an exact day. `coarsen` is when older dates are shown less exactly
+ * (see {@link shownUnit}); it only changes how they're shown, never what's stored.
  *
  * It's stored on an ordinary text page, in `flags.world2web.timeline`, and the page's own text is
  * written from it ({@link timelineToHtml}) -- so the page still reads normally without the module.
@@ -76,8 +78,13 @@ export function dateName(number, calendar = DEFAULT_CALENDAR) {
   return `${ORDINALS[moon - 1] ? capitalize(ORDINALS[moon - 1]) : ordinal(moon)} Moon ${ordinal(day)} Day`;
 }
 
-/** @returns {string} "Today", "3 Days Ago", "2 Weeks Ago", "In 4 Days"… */
-export function relativeName({ day, unit = "day" }, today, { daysPerMoon, moonsPerYear } = DEFAULT_CALENDAR) {
+/**
+ * An exact day is worded in weeks when it's a whole number of them, unless `coarsen` says when weeks
+ * begin: until then it stays in days, so "21 Days Ago" sits between 22 and 20.
+ *
+ * @returns {string} "Today", "3 Days Ago", "2 Weeks Ago", "In 4 Days"…
+ */
+export function relativeName({ day, unit = "day" }, today, { daysPerMoon, moonsPerYear } = DEFAULT_CALENDAR, coarsen = undefined) {
   const past = today - day;
   const distance = Math.abs(past);
   const size = { day: 1, week: 7, moon: daysPerMoon, year: daysPerMoon * moonsPerYear };
@@ -86,7 +93,8 @@ export function relativeName({ day, unit = "day" }, today, { daysPerMoon, moonsP
     if (past === 0) return "Today";
     if (past === 1) return "Yesterday";
     if (past === -1) return "Tomorrow";
-    if (distance >= size.year) shown = "year";
+    if (distance < coarsen?.week) shown = "day";
+    else if (distance >= size.year) shown = "year";
     else if (distance >= size.moon) shown = "moon";
     else if (distance % size.week === 0) shown = "week";
   }
@@ -95,9 +103,36 @@ export function relativeName({ day, unit = "day" }, today, { daysPerMoon, moonsP
   return past < 0 ? `In ${span}` : `${span} Ago`;
 }
 
+const UNITS = ["day", "week", "moon", "year"];
+
+/**
+ * The unit an event's date is shown in: its own, or a coarser one once it's old enough. Each limit
+ * in `coarsen` is counted in the unit before it (weeks after so many days, moons after so many
+ * weeks, years after so many moons); one that isn't set never applies.
+ *
+ * @returns {string} "day", "week", "moon" or "year".
+ */
+export function shownUnit({ day, unit = "day", words = "" }, { today, calendar = DEFAULT_CALENDAR, coarsen }) {
+  if (words || !coarsen) return unit;
+  const age = dayNumber(today, calendar) - day;
+  const step = { week: 1, moon: 7, year: calendar.daysPerMoon };
+  const reached = UNITS.findLastIndex((name) => coarsen[name] > 0 && age >= coarsen[name] * step[name]);
+  return UNITS[Math.max(reached, UNITS.indexOf(unit))];
+}
+
+/** Puts `lead` in bold at the start of an event's text, inside its first paragraph if it has one. */
+function withLead(lead, html) {
+  const bold = `<strong>${escapeHtml(lead)}:</strong>`;
+  if (/^\s*<p\b/i.test(html)) return html.replace(/^\s*<p\b[^>]*>/i, (tag) => `${tag}${bold} `);
+  return /^\s*<(?:ul|ol|div|h[1-6]|table|blockquote|figure|section)\b/i.test(html) ? `<p>${bold}</p>${html}` : `${bold} ${html}`;
+}
+
 /**
  * A timeline as readers see it: sorted, grouped by date and era, dates worded, and without anything
  * marked GM only.
+ *
+ * A day shown less exactly because of its age has no date of its own to put its moon phase and note
+ * beside, so they start its first event instead; a note with no event to go on gets its own line.
  *
  * @param {object} timeline
  * @param {{includeGmOnly?: boolean}} [options] True only for the page's text in Foundry, where such
@@ -105,7 +140,7 @@ export function relativeName({ day, unit = "day" }, today, { daysPerMoon, moonsP
  * @returns {{intro: string, eras: {title: string, dates: {label: string, date: string, phase: string, note: string,
  *   events: {id: string, html: string, tags: string[], unwitnessed: boolean}[]}[]}[]}}
  */
-export function resolveTimeline({ calendar = DEFAULT_CALENDAR, today, intro = "", eras = [], phases = [], notes = [], events = [] }, { includeGmOnly = false } = {}) {
+export function resolveTimeline({ calendar = DEFAULT_CALENDAR, today, intro = "", eras = [], phases = [], notes = [], events = [], coarsen }, { includeGmOnly = false } = {}) {
   const noteOn = new Map(notes.map(({ day, text }) => [day, text]));
   const now = dayNumber(today, calendar);
   const groups = new Map();
@@ -114,7 +149,7 @@ export function resolveTimeline({ calendar = DEFAULT_CALENDAR, today, intro = ""
     if (!groups.has(key)) {
       groups.set(key, {
         day,
-        label: words || relativeName({ day, unit }, now, calendar),
+        label: words || relativeName({ day, unit }, now, calendar, coarsen),
         date: unit === "day" && !words ? dateName(day, calendar) : "",
         ...(unit === "day" && !words && { exactDay: day }),
         phase: unit === "day" && !words ? phaseOn(day, { phases, calendar }) : "",
@@ -124,15 +159,37 @@ export function resolveTimeline({ calendar = DEFAULT_CALENDAR, today, intro = ""
     }
     return groups.get(key);
   };
+  const unitOf = (event) => shownUnit(event, { today, calendar, coarsen });
   // Sorting is stable, so a day's events stay in their stored order.
-  for (const event of [...events].filter((e) => includeGmOnly || !e.gmOnly).sort((a, b) => a.day - b.day)) {
+  const shown = [...events].filter((e) => includeGmOnly || !e.gmOnly).sort((a, b) => a.day - b.day);
+
+  // What starts an event's text, for days that have lost their exact date. Only events that had one:
+  // the phase of a day only known as "6 weeks ago" would be made up.
+  const leads = new Map();
+  const exactOn = new Map();
+  for (const event of shown) {
+    if (!event.words && (event.unit ?? "day") === "day") exactOn.set(event.day, [...(exactOn.get(event.day) ?? []), event]);
+  }
+  for (const day of new Set([...exactOn.keys(), ...noteOn.keys()])) {
+    const unit = unitOf({ day });
+    const note = noteOn.get(day);
+    const lead = [phaseOn(day, { phases, calendar }), note].filter(Boolean).join(" - ");
+    if (unit === "day" || !lead) continue;
+    const onDay = exactOn.get(day) ?? [];
+    // Everyone can see a note, so it mustn't disappear into a GM-only event.
+    const first = onDay.find((e) => !e.gmOnly) ?? (note ? undefined : onDay[0]);
+    if (first) leads.set(first, lead);
+    else group(day, unit, "").events.push({ id: `note-${day}`, html: `<strong>${escapeHtml(lead)}</strong>`, tags: [], unwitnessed: false });
+  }
+
+  for (const event of shown) {
     const { id, html, tags = [], unwitnessed = false } = event;
-    group(event.day, event.unit ?? "day", event.words ?? "").events.push({
-      id, html, tags, unwitnessed, ...(event.gmOnly && { gmOnly: true }),
+    group(event.day, unitOf(event), event.words ?? "").events.push({
+      id, html: leads.has(event) ? withLead(leads.get(event), html) : html, tags, unwitnessed, ...(event.gmOnly && { gmOnly: true }),
     });
   }
   // A noted day shows even with nothing on it yet, such as a deadline.
-  for (const day of noteOn.keys()) group(day, "day", "");
+  for (const day of noteOn.keys()) if (unitOf({ day }) === "day") group(day, "day", "");
 
   const dates = [...groups.values()].sort((a, b) => a.day - b.day);
   const starts = [...eras].sort((a, b) => a.day - b.day);

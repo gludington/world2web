@@ -59,7 +59,10 @@ For **each** of Cloudflare, Netlify and Vercel:
       refused with a message. **Back to Standard**,
       save, publish: the usual page returns.
 - [ ] **Timeline**: add a page of type **Timeline**; add events out of order and
-      they sort; one **GM only**, two with tags; **Next Day** updates "days ago". Publish: the tag
+      they sort; one **GM only**, two with tags; the arrows beside the
+      timeline's date (**Previous Day**, **Next Day**) update "days ago". In **Settings**, set **Older
+      dates** to weeks after 14 days: older days group together, with moon phases and notes in bold;
+      empty the box and they go back. Publish: the tag
       filter works, the GM-only event isn't there, and the site's tag pages list the tagged events.
 - [ ] A page link dragged between two pages of the journal becomes a working link on the site.
 - [ ] A **secret** block in a page stays off the site; after **revealing** it, it's published.

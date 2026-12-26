@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   DEFAULT_CALENDAR, calendarDate, dateName, dayNumber, importTimeline, parseDateName, parseWhen,
-  relativeName, resolveTimeline, timelineToHtml, changeCalendar, eventBeside, moveEvent, putEvent, removeEvent, timelineTags, putNote, phaseOn, phasesFor, addTags, findEvents,
+  relativeName, resolveTimeline, timelineToHtml, changeCalendar, eventBeside, moveEvent, putEvent, removeEvent, timelineTags, putNote, phaseOn, phasesFor, addTags, findEvents, shownUnit,
 } from "./timeline.js";
 
 const today = { year: 735, moon: 11, day: 8 };
@@ -227,4 +227,46 @@ test("tags several events at once, once each, spelled as the tag already is", ()
   const timeline = { events: [{ id: "a", tags: ["Ireena"] }, { id: "b", tags: ["Vallaki"] }, { id: "c" }, { id: "d", tags: [] }] };
   assert.deepEqual(addTags(timeline, ["a", "b", "c"], ["ireena", "New"]).events.map((e) => e.tags), [["Ireena", "New"], ["Vallaki", "Ireena", "New"], ["Ireena", "New"], []]);
   assert.deepEqual(timeline.events[1].tags, ["Vallaki"]);
+});
+
+test("older dates get coarser at each limit, never finer, and not in the future", () => {
+  const coarsen = { week: 14, moon: 8, year: 12 };
+  const unit = (ago, event) => shownUnit({ day: now - ago, ...event }, { today, coarsen });
+  assert.deepEqual([13, 14, 55, 56, 335, 336].map((ago) => unit(ago)), ["day", "week", "week", "moon", "moon", "year"]);
+  assert.equal(unit(20, { unit: "moon" }), "moon");
+  assert.equal(unit(-400), "day");
+  assert.equal(unit(400, { unit: "week", words: "Long Ago" }), "week");
+  assert.equal(shownUnit({ day: now - 400 }, { today }), "day");
+  assert.equal(shownUnit({ day: now - 400 }, { today, coarsen: { week: null, moon: null, year: null } }), "day");
+  assert.equal(shownUnit({ day: now - 60 }, { today, coarsen: { week: 14, moon: null, year: null } }), "week");
+});
+
+test("coarser days group together, their phase and note in bold on the day's first event", () => {
+  const event = (id, ago, extra) => ({ id, day: now - ago, html: id, ...extra });
+  const timeline = {
+    today, coarsen: { week: 14, moon: null, year: null }, phases: [{ name: "New Moon", from: 20, to: 20 }], // 16 days ago
+    notes: [{ day: now - 16, text: "Feast & Fire" }, { day: now - 15, text: "Alone" }, { day: now - 14, text: "Public" }, { day: now - 3, text: "Recent" }],
+    events: [event("a", 17), event("rough", 16, { unit: "week" }), event("hidden", 16, { gmOnly: true }), event("b", 16, { html: "<p>b</p><p>more</p>" }),
+      event("c", 16), event("plot", 14, { gmOnly: true }), event("d", 3)],
+  };
+  const view = resolveTimeline(timeline);
+  assert.deepEqual(labels(view), ["2 Weeks Ago", "3 Days Ago"]);
+  const [old, recent] = view.eras[0].dates;
+  assert.deepEqual([old.date, old.phase, old.note, recent.note], ["", "", "", "Recent"]);
+  assert.deepEqual(old.events.map((e) => e.html), [
+    "a", "rough", "<p><strong>New Moon - Feast &amp; Fire:</strong> b</p><p>more</p>", "c", "<strong>Alone</strong>", "<strong>Public</strong>",
+  ]);
+  // In Foundry too, a note stays outside the GM-only event it shares a day with.
+  const all = resolveTimeline(timeline, { includeGmOnly: true }).eras[0].dates[0].events;
+  assert.deepEqual(all.filter((e) => e.gmOnly).map((e) => e.html), ["hidden", "plot"]);
+  assert.ok(all.some((e) => e.html === "<strong>Public</strong>" && !e.gmOnly));
+  assert.equal(timeline.events[3].html, "<p>b</p><p>more</p>"); // stored text is untouched
+});
+
+test("with a limit for weeks, exact days are worded in days until they reach it", () => {
+  const events = [35, 28, 22, 21, 20, 7, -7].map((ago) => ({ id: `${ago}`, day: now - ago, html: "x" }));
+  assert.deepEqual(labels(resolveTimeline({ today, events, coarsen: { week: 28, moon: 8, year: null } })),
+    ["5 Weeks Ago", "4 Weeks Ago", "22 Days Ago", "21 Days Ago", "20 Days Ago", "7 Days Ago", "In 7 Days"]);
+  assert.deepEqual(labels(resolveTimeline({ today, events, coarsen: { week: null, moon: 8, year: null } })),
+    ["1 Moon Ago", "1 Moon Ago", "22 Days Ago", "3 Weeks Ago", "20 Days Ago", "1 Week Ago", "In 1 Week"]);
 });
